@@ -1,0 +1,8 @@
+pandas
+ipykernel
+openpyxl
+pdfplumber
+gspread
+google-auth
+msoffcrypto-tool
+xlrd

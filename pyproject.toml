@@ -1,0 +1,26 @@
+[project]
+name = "household-income"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "JyotiRishikesh", email = "jyotiaiupskilling@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "google-auth>=2.63.5",
+    "gspread>=6.2.1",
+    "ipykernel>=7.4.0",
+    "msoffcrypto-tool>=6.1.2",
+    "openpyxl>=3.1.5",
+    "pandas>=3.1.2",
+    "pdfplumber>=0.11.11",
+    "xlrd>=2.0.2",
+]
+
+[project.scripts]
+household-income = "household_income:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"

@@ -1,0 +1,99 @@
+{
+  "google_sheets": {
+    "credentials_file": "service_account.json",
+    "spreadsheet_id": "1CLfm50UKPosMj-dSlpr46wWZ9wmrkmKJ91HHLAdqkto",
+    "ledger_tab": "Ledger",
+    "summary_tab": "Monthly_Income_Statement"
+  },
+  "bank_mappings": {
+    "ICICI": {
+      "date_col": "Value Date",
+      "desc_col": "Transaction Remarks",
+      "credit_col": "Deposit Amount(INR)",
+      "date_format": "%d/%m/%Y",
+      "account_col": "",
+      "account_regex": "(?:Account\\s*(?:No\\.?|Number)|A/c\\s*No\\.?)\\s*[:\\-]?\\s*([X*0-9A-Za-z]{4,20})"
+    },
+    "HDFC": {
+      "date_col": "Date",
+      "desc_col": "Narration",
+      "credit_col": "Deposit Amt.",
+      "date_format": "%d/%m/%y",
+       "account_col": "",
+      "account_regex": "(?:Account\\s*(?:No\\.?|Number)|A/c\\s*No\\.?)\\s*[:\\-]?\\s*([X*0-9A-Za-z]{4,20})"
+    },
+    "SBI": {
+      "date_col": "Date",
+      "desc_col": "Details",
+      "credit_col": "Credit",
+      "date_format": "%d/%m/%Y",
+      "password": "52952040242",
+      "account_col": "",
+      "account_regex": "(?:Account\\s*(?:No\\.?|Number)|A/c\\s*No\\.?)\\s*[:\\-]?\\s*([X*0-9A-Za-z]{4,20})"
+    },
+     "TMB": {
+      "date_col": "Date",
+      "desc_col": "Remarks",
+      "credit_col": "Credit",
+      "date_format": "%d/%m/%Y",
+       "account_col": "",
+      "account_regex": "(?:Account\\s*(?:No\\.?|Number)|A/c\\s*No\\.?)\\s*[:\\-]?\\s*([X*0-9A-Za-z]{4,20})"
+    },
+    "SACO": {
+      "date_col": "Date",
+      "desc_col": "Narration",
+      "credit_col": "Credit",
+      "date_format": "%d %b %Y",
+       "account_col": "",
+      "account_regex": "(?:Account\\s*(?:No\\.?|Number)|A/c\\s*No\\.?)\\s*[:\\-]?\\s*([X*0-9A-Za-z]{4,20})"
+    },
+    "IB": {
+      "date_col": "Txn Date",
+      "desc_col": "Description",
+      "credit_col": "Credit Amount",
+      "date_format": "%d/%m/%Y",
+       "account_col": "",
+      "account_regex": "(?:Account\\s*(?:No\\.?|Number)|A/c\\s*No\\.?)\\s*[:\\-]?\\s*([X*0-9A-Za-z]{4,20})"
+    },
+    "BOI": {
+      "date_col": "Txn Date",
+      "desc_col": "Description",
+      "credit_col": "Credit",
+      "date_format": "%d %b %Y",
+       "account_col": "",
+      "account_regex": "(?:Account\\s*(?:No\\.?|Number)|A/c\\s*No\\.?)\\s*[:\\-]?\\s*([X*0-9A-Za-z]{4,20})"
+    }
+  },
+  "categorization_rules": [
+    {
+      "pattern": "(?i)(self|own account|trf from|sweep from|redemption principal)",
+      "category": "Non-Income",
+      "sub_category": "Self-Transfer / Principal"
+    },
+    {
+      "pattern": "(?i)(int\\.pd|sb int|interest credited|saving.*int)",
+      "category": "Interest Income",
+      "sub_category": "SB Interest"
+    },
+    {
+      "pattern": "(?i)(fd int|td int|term deposit int|interest on fd)",
+      "category": "Interest Income",
+      "sub_category": "FD Interest"
+    },
+    {
+      "pattern": "(?i)(ach-cr|ach/.*div|dividend|ecs-cr.*div)",
+      "category": "Investment & Capital",
+      "sub_category": "Dividend"
+    },
+    {
+      "pattern": "(?i)(annuity|pension|lic.*pen|nps)",
+      "category": "Retirement & Transfers",
+      "sub_category": "Annuity / Pension"
+    },
+    {
+      "pattern": "(?i)(salary|payroll|sal credit)",
+      "category": "Earned Income",
+      "sub_category": "Salary"
+    }
+  ]
+}
