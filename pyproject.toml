@@ -15,6 +15,7 @@ dependencies = [
     "openpyxl>=3.1.5",
     "pandas>=3.1.2",
     "pdfplumber>=0.11.11",
+    "python-calamine>=0.10.0",
     "xlrd>=2.0.2",
 ]
 

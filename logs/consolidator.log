@@ -1,0 +1,20 @@
+2026-12-14 11:37:55 | INFO     | ========== Starting Household Income Consolidation ==========
+2026-12-14 11:37:55 | INFO     | Found 10 file(s) in '/home/jyotirishikesh/projects/household_income/statements'
+2026-12-14 11:37:55 | WARNING  | Skipped 12 transaction row(s) with unparseable dates in 'HDFC_Acct_Statement_XXXXXXXX5371_18072026.xls' (HDFC)
+2026-12-14 11:37:55 | INFO     | Parsed 12 credit row(s) from 'HDFC_Acct_Statement_XXXXXXXX5371_18072026.xls' (HDFC | Acct: nan)
+2026-12-14 11:37:55 | INFO     | Parsed 28 credit row(s) from 'IB_AccountStatement (1).xlsx' (IB | Acct: nan)
+2026-12-14 11:37:55 | INFO     | Parsed 26 credit row(s) from 'IB_AccountStatement (2).xlsx' (IB | Acct: nan)
+2026-12-14 11:37:55 | INFO     | Parsed 24 credit row(s) from 'IB_AccountStatement.xlsx' (IB | Acct: nan)
+2026-12-14 11:37:55 | INFO     | Parsed 26 credit row(s) from 'ICICI_OpTransactionHistory18-07-2026 (1).xls' (ICICI | Acct: nan)
+2026-12-14 11:37:55 | INFO     | Parsed 19 credit row(s) from 'ICICI_OpTransactionHistory18-07-2026 (2).xls' (ICICI | Acct: nan)
+2026-12-14 11:37:55 | INFO     | Parsed 9 credit row(s) from 'ICICI_OpTransactionHistory18-07-2026.xls' (ICICI | Acct: nan)
+2026-12-14 11:37:55 | WARNING  | Skipped 1 transaction row(s) with unparseable dates in 'SACO_370200100000814_18072026.xls' (SACO)
+2026-12-14 11:37:55 | INFO     | Parsed 10 credit row(s) from 'SACO_370200100000814_18072026.xls' (SACO | Acct: nan)
+2026-12-14 11:37:55 | WARNING  | Skipped 6 transaction row(s) with unparseable dates in 'SBI_AccountStatement_18072026_124307_52952040242.xlsx' (SBI)
+2026-12-14 11:37:55 | INFO     | Parsed 6 credit row(s) from 'SBI_AccountStatement_18072026_124307_52952040242.xlsx' (SBI | Acct: nan)
+2026-12-14 11:37:55 | INFO     | Parsed 33 credit row(s) from 'TMB_CustomOPTransactionHistoryReportSat_Jul_18_2026_11_32_23_AM.xls' (TMB | Acct: nan)
+2026-12-14 11:37:55 | INFO     | File summary: 10 succeeded, 0 failed, 0 skipped
+2026-12-14 11:38:00 | INFO     | Top uncategorized descriptions:
+Description
+    28
+2026-12-14 11:38:00 | INFO     | Synced to Google Sheets! Total unique rows: 193 | Duplicates skipped: 0 | Uncategorized to review: 28

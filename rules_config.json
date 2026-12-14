@@ -12,7 +12,7 @@
       "credit_col": "Deposit Amount(INR)",
       "date_format": "%d/%m/%Y",
       "account_col": "",
-      "account_regex": "(?:Account\\s*(?:No\\.?|Number)|A/c\\s*No\\.?)\\s*[:\\-]?\\s*([X*0-9A-Za-z]{4,20})"
+      "account_regex": "(?:Account\\s*(?:No\\.?|Number|#)|A/?c\\s*(?:No\\.?|Number)?)\\s*[:\\-–]?\\s*([X*0-9A-Za-z\\-]{4,25})"
     },
     "HDFC": {
       "date_col": "Date",
@@ -20,7 +20,7 @@
       "credit_col": "Deposit Amt.",
       "date_format": "%d/%m/%y",
        "account_col": "",
-      "account_regex": "(?:Account\\s*(?:No\\.?|Number)|A/c\\s*No\\.?)\\s*[:\\-]?\\s*([X*0-9A-Za-z]{4,20})"
+      "account_regex": ""
     },
     "SBI": {
       "date_col": "Date",
@@ -29,7 +29,7 @@
       "date_format": "%d/%m/%Y",
       "password": "52952040242",
       "account_col": "",
-      "account_regex": "(?:Account\\s*(?:No\\.?|Number)|A/c\\s*No\\.?)\\s*[:\\-]?\\s*([X*0-9A-Za-z]{4,20})"
+      "account_regex": ""
     },
      "TMB": {
       "date_col": "Date",
@@ -37,7 +37,7 @@
       "credit_col": "Credit",
       "date_format": "%d/%m/%Y",
        "account_col": "",
-      "account_regex": "(?:Account\\s*(?:No\\.?|Number)|A/c\\s*No\\.?)\\s*[:\\-]?\\s*([X*0-9A-Za-z]{4,20})"
+      "account_regex": ""
     },
     "SACO": {
       "date_col": "Date",
@@ -45,7 +45,7 @@
       "credit_col": "Credit",
       "date_format": "%d %b %Y",
        "account_col": "",
-      "account_regex": "(?:Account\\s*(?:No\\.?|Number)|A/c\\s*No\\.?)\\s*[:\\-]?\\s*([X*0-9A-Za-z]{4,20})"
+      "account_regex": ""
     },
     "IB": {
       "date_col": "Txn Date",
@@ -53,7 +53,7 @@
       "credit_col": "Credit Amount",
       "date_format": "%d/%m/%Y",
        "account_col": "",
-      "account_regex": "(?:Account\\s*(?:No\\.?|Number)|A/c\\s*No\\.?)\\s*[:\\-]?\\s*([X*0-9A-Za-z]{4,20})"
+      "account_regex": ""
     },
     "BOI": {
       "date_col": "Txn Date",
@@ -61,39 +61,45 @@
       "credit_col": "Credit",
       "date_format": "%d %b %Y",
        "account_col": "",
-      "account_regex": "(?:Account\\s*(?:No\\.?|Number)|A/c\\s*No\\.?)\\s*[:\\-]?\\s*([X*0-9A-Za-z]{4,20})"
+      "account_regex": ""
     }
   },
   "categorization_rules": [
     {
-      "pattern": "(?i)(self|own account|trf from|sweep from|redemption principal)",
-      "category": "Non-Income",
-      "sub_category": "Self-Transfer / Principal"
-    },
-    {
-      "pattern": "(?i)(int\\.pd|sb int|interest credited|saving.*int)",
-      "category": "Interest Income",
-      "sub_category": "SB Interest"
-    },
-    {
-      "pattern": "(?i)(fd int|td int|term deposit int|interest on fd)",
+      "pattern": "(?i)(fd\\s*int|td\\s*int|term\\s*deposit\\s*int|fixed\\s*deposit\\s*int|^fd\\b|int\\s+trf\\s+frm|int\\s+on\\s+fd|^iofor|int:[0-9]+|monthly\\s+interest\\s+credit)",
       "category": "Interest Income",
       "sub_category": "FD Interest"
     },
     {
-      "pattern": "(?i)(ach-cr|ach/.*div|dividend|ecs-cr.*div)",
+      "pattern": "(?i)(fd\\s*clos|self|own\\s*a/?c|own\\s*account|trf\\s*from|sweep\\s*from|closure\\s*proceeds|fd\\s*mat|bil/inft/.*rent|/family/|\\brishikesh\\b|\\bjyoti\\b|\\bjyothi\\b|\\bjahnavi\\b|\\bpushpa\\b|\\bramaswami\\b|\\bparthasarathi\\b|\\bparth\\b)",
+      "category": "Non-Income",
+      "sub_category": "Internal Family Transfer"
+    },
+    {
+      "pattern": "(?i)(credit\\s*interest|interest\\s*paid|interes\\s*t\\s*credit|int\\.pd|sb\\s*int|interest\\s*credited|saving.*int|int\\s*on\\s*sb)",
+      "category": "Interest Income",
+      "sub_category": "SB Interest"
+    },
+    {
+      "pattern": "(?i)(ach-cr|ach/.*div|ach/[a-z0-9\\s]+/[0-9]+|dividend|ecs-cr.*div|\\bdiv\\b|idcw|icici\\s*home\\s*finance)",
       "category": "Investment & Capital",
       "sub_category": "Dividend"
     },
     {
-      "pattern": "(?i)(annuity|pension|lic.*pen|nps)",
+      "pattern": "(?i)(annuity|pension|lic.*pen|\\bnps\\b|eps)",
       "category": "Retirement & Transfers",
       "sub_category": "Annuity / Pension"
     },
     {
-      "pattern": "(?i)(salary|payroll|sal credit)",
+      "pattern": "(?i)(salary|payroll|sal\\s*credit)",
       "category": "Earned Income",
       "sub_category": "Salary"
+    },
+    {
+      "pattern": "(?i)(^upi/|mmt/imps|imps|neft|\\brent\\b)",
+      "exclude_pattern": "(?i)(\\brishikesh\\b|\\bjyoti\\b|\\bjyothi\\b|\\bjahnavi\\b|\\bpushpa\\b|\\bramaswami\\b|\\bparthasarathi\\b|\\bparth\\b)",
+      "category": "Earned Income",
+      "sub_category": "Rental Income"
     }
   ]
 }
