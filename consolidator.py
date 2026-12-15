@@ -7,6 +7,7 @@ import re
 import gspread
 from gspread.exceptions import WorksheetNotFound
 import msoffcrypto
+import numpy as np
 import openpyxl
 import pandas as pd
 import pdfplumber
@@ -31,6 +32,42 @@ LEDGER_COLS = [
 ]
 
 logger = logging.getLogger("income_consolidator")
+
+
+def _clean_cell_text(val) -> str:
+  if val is None:
+    return ""
+  if isinstance(val, (list, tuple, dict, set, np.ndarray, pd.Series, pd.Index)):
+    return ""
+  try:
+    if pd.isna(val):
+      return ""
+  except (ValueError, TypeError):
+    pass
+  return re.sub(r"\s+", " ", str(val)).strip()
+
+
+def _col_candidates(col_cfg) -> list[str]:
+  if isinstance(col_cfg, list):
+    return [_clean_cell_text(c) for c in col_cfg if _clean_cell_text(c)]
+  cleaned = _clean_cell_text(col_cfg)
+  return [cleaned] if cleaned else []
+
+
+def _date_formats(date_format) -> list[str]:
+  if isinstance(date_format, list):
+    return [_clean_cell_text(fmt) for fmt in date_format if _clean_cell_text(fmt)]
+  cleaned = _clean_cell_text(date_format)
+  return [cleaned] if cleaned else []
+
+
+def resolve_column(columns, col_cfg) -> str | None:
+  col_map = {_clean_cell_text(c).lower(): c for c in columns}
+  for cand in _col_candidates(col_cfg):
+    matched = col_map.get(cand.lower())
+    if matched is not None:
+      return matched
+  return None
 
 
 def setup_logging() -> None:
@@ -124,14 +161,15 @@ def load_excel_unmerged(file_or_stream, password: str = "") -> pd.DataFrame:
       enc_file.close()
 
 
-
-def find_header_row(df_raw: pd.DataFrame, target_cols: list[str]) -> int:
-  target_set = {c.strip().lower() for c in target_cols if c}
+def find_header_row(df_raw: pd.DataFrame, target_cols: list) -> int:
+  target_set = set()
+  for item in target_cols:
+    target_set.update(c.lower() for c in _col_candidates(item))
   for idx, row in df_raw.head(60).iterrows():
     row_vals = {
-        str(v).strip().lower()
+        _clean_cell_text(v).lower()
         for v in row.values
-        if pd.notna(v) and str(v).strip().lower() != "nan"
+        if _clean_cell_text(v) and _clean_cell_text(v).lower() != "nan"
     }
     if len(target_set.intersection(row_vals)) >= 2:
       return int(idx)
@@ -144,22 +182,28 @@ def trim_footer_rows(df: pd.DataFrame) -> pd.DataFrame:
       "end of the statement",
       "commonly used abbreviations",
       "disclaimer",
+      "statement summary",
+      "brought forward",
+      "please do not share your atm",
+      "power of attorney",
+      "pavc -",
+      "imps - immediate payment service",
   )
   stop_idx = None
   for idx, row in df.iterrows():
     row_text = " ".join(
-        str(v).strip().lower()
+        _clean_cell_text(v).lower()
         for v in row.values
-        if pd.notna(v) and str(v).strip() and str(v).strip().lower() != "nan"
+        if _clean_cell_text(v) and _clean_cell_text(v).lower() != "nan"
     )
     if any(marker in row_text for marker in footer_markers):
       stop_idx = idx
       break
 
     non_empty_vals = [
-        str(v).strip().lower()
+        _clean_cell_text(v).lower()
         for v in row.values
-        if pd.notna(v) and str(v).strip() and str(v).strip().lower() != "nan"
+        if _clean_cell_text(v) and _clean_cell_text(v).lower() != "nan"
     ]
     if non_empty_vals and non_empty_vals[0] in {"total", "grand total"}:
       stop_idx = idx
@@ -170,20 +214,194 @@ def trim_footer_rows(df: pd.DataFrame) -> pd.DataFrame:
   return df
 
 
+def _page_has_data_rows(rows: list) -> bool:
+  """True if any extracted row contains a date-like cell (i.e. real transactions)."""
+  date_re = re.compile(r"^\d{1,2}[./\-](?:\d{1,2}|[A-Za-z]{3})[./\-]\d{2,4}$")
+  return any(any(date_re.match(c) for c in r) for r in rows)
+
+
+def _extract_page_by_geometry(page, col_bounds):
+  """Fallback for PDFs whose data rows have no vertical ruling lines.
+
+  Column x-ranges come from the header cells; each transaction row is anchored
+  on its date word. Row borders (even when drawn as many short per-cell
+  segments) are used when they cleanly isolate one date per band, otherwise the
+  midpoints between neighbouring dates are used. Returns (rows, col_bounds).
+  """
+  date_re = re.compile(r"^\d{1,2}[./\-](?:\d{1,2}|[A-Za-z]{3})[./\-]\d{2,4}$")
+  header_text = None
+  header_bottom = None
+
+  for t in page.find_tables():
+    try:
+      cells = [c for c in t.rows[0].cells if c]
+      texts = [_clean_cell_text(page.crop(c).extract_text() or "") for c in cells]
+    except Exception:
+      continue
+    joined = " ".join(texts).lower()
+    if "date" in joined and ("deposit" in joined or "credit" in joined):
+      col_bounds = [(c[0], c[2], tx) for c, tx in zip(cells, texts)]
+      header_text = texts
+      header_bottom = t.rows[0].bbox[3]
+      break
+
+  if not col_bounds:
+    return [], col_bounds
+
+  date_idx = next(
+      (i for i, (_, _, tx) in enumerate(col_bounds) if "date" in tx.lower()), 0
+  )
+  words = page.extract_words(keep_blank_chars=False, use_text_flow=False)
+  if header_bottom is not None:
+    words = [w for w in words if w["top"] >= header_bottom - 1]
+
+  dx0, dx1 = col_bounds[date_idx][0], col_bounds[date_idx][1]
+  anchors = sorted(
+      (w for w in words
+       if date_re.match(w["text"]) and dx0 - 3 <= (w["x0"] + w["x1"]) / 2 <= dx1 + 3),
+      key=lambda w: w["top"],
+  )
+  if not anchors:
+    return ([header_text] if header_text else []), col_bounds
+  a_cy = [(w["top"] + w["bottom"]) / 2 for w in anchors]
+
+  # Horizontal separators: group edges by y, accept a y if its segments cover
+  # at least half of the table width (handles per-cell segmented borders).
+  tx0 = min(b[0] for b in col_bounds)
+  tx1 = max(b[1] for b in col_bounds)
+  by_y = {}
+  for e in page.edges:
+    if e["orientation"] != "h":
+      continue
+    by_y.setdefault(round(e["top"] * 2) / 2, []).append(
+        (max(e["x0"], tx0), min(e["x1"], tx1))
+    )
+  seps = []
+  for y, segs in by_y.items():
+    segs = sorted(s_ for s_ in segs if s_[1] > s_[0])
+    covered, cur0, cur1 = 0.0, None, None
+    for x0, x1 in segs:
+      if cur1 is None or x0 > cur1:
+        if cur1 is not None:
+          covered += cur1 - cur0
+        cur0, cur1 = x0, x1
+      else:
+        cur1 = max(cur1, x1)
+    if cur1 is not None:
+      covered += cur1 - cur0
+    if covered >= 0.5 * (tx1 - tx0):
+      seps.append(y)
+  seps.sort()
+
+  def midpoint_bands():
+    out = []
+    for i, cy in enumerate(a_cy):
+      prev_gap = (cy - a_cy[i - 1]) if i > 0 else None
+      next_gap = (a_cy[i + 1] - cy) if i + 1 < len(a_cy) else None
+      top = cy - prev_gap / 2 if prev_gap else cy - (next_gap or 30) / 2
+      bot = cy + next_gap / 2 if next_gap else cy + (prev_gap or 30) / 2
+      out.append((top, bot))
+    return out
+
+  bands = []
+  ok = True
+  for i, cy in enumerate(a_cy):
+    above = [y for y in seps if y < cy]
+    below = [y for y in seps if y > cy]
+    if not above or not below:
+      ok = False
+      break
+    bands.append((max(above), min(below)))
+  if ok:
+    # each band must contain exactly one date anchor
+    for top, bot in bands:
+      if sum(1 for cy in a_cy if top < cy < bot) != 1:
+        ok = False
+        break
+  if not ok:
+    bands = midpoint_bands()
+
+  rows = [header_text] if header_text else []
+  for top, bot in bands:
+    cells = [[] for _ in col_bounds]
+    for w in words:
+      cy = (w["top"] + w["bottom"]) / 2
+      if not (top < cy < bot):
+        continue
+      cx = (w["x0"] + w["x1"]) / 2
+      idx = next(
+          (i for i, (x0, x1, _) in enumerate(col_bounds) if x0 - 2 <= cx <= x1 + 2),
+          None,
+      )
+      if idx is None:
+        idx = min(
+            range(len(col_bounds)),
+            key=lambda i: min(abs(cx - col_bounds[i][0]), abs(cx - col_bounds[i][1])),
+        )
+      cells[idx].append(w)
+    row = [
+        _clean_cell_text(
+            " ".join(w["text"] for w in sorted(c, key=lambda w: (round(w["top"]), w["x0"])))
+        )
+        for c in cells
+    ]
+    if any(row):
+      rows.append(row)
+  return rows, col_bounds
+
+
 def extract_pdf_tables(pdf_path: Path) -> pd.DataFrame:
   all_rows = []
+  col_bounds = None
   with pdfplumber.open(pdf_path) as pdf:
     for page in pdf.pages:
-      for table in page.extract_tables():
-        all_rows.extend(table)
-  return pd.DataFrame(all_rows)
+      top_text = page.extract_text() or ""
+      for line in top_text.splitlines()[:15]:
+        if re.search(
+            r"account\s*(?:no\.?|number)|a/?c\s*(?:no\.?|number)", line, re.I
+        ):
+          all_rows.append([_clean_cell_text(line)])
+
+      page_rows = []
+      for table in page.extract_tables() or []:
+        for row in table:
+          cleaned_row = [_clean_cell_text(cell) for cell in row]
+          if any(cleaned_row):
+            page_rows.append(cleaned_row)
+
+      logger.info(
+          "PDF DIAG '%s' p%d: words=%d, tables=%d, table_rows=%d, has_dates=%s, h_edges=%d",
+          Path(pdf_path).name, page.page_number, len(page.extract_words()),
+          len(page.find_tables()), len(page_rows),
+          _page_has_data_rows(page_rows),
+          sum(1 for e in page.edges if e["orientation"] == "h"),
+      )
+      if not _page_has_data_rows(page_rows):
+        geo_rows, col_bounds = _extract_page_by_geometry(page, col_bounds)
+        if _page_has_data_rows(geo_rows):
+          logger.info(
+              "PDF '%s' page %d: ruled-table extraction found no data rows; "
+              "used geometry-based extraction (%d rows)",
+              Path(pdf_path).name, page.page_number, len(geo_rows),
+          )
+          page_rows = geo_rows
+      all_rows.extend(page_rows)
+
+  logger.info("PDF DIAG '%s': total extracted rows=%d", Path(pdf_path).name, len(all_rows))
+  for r in all_rows[:6]:
+    logger.info("PDF DIAG sample row: %s", r)
+  if not all_rows:
+    return pd.DataFrame()
+
+  max_cols = max(len(r) for r in all_rows)
+  padded_rows = [r + [""] * (max_cols - len(r)) for r in all_rows]
+  return pd.DataFrame(padded_rows, dtype=str)
 
 
 def _is_valid_acct(val: str) -> bool:
   v = val.strip()
   if not v or v.lower() in {"nan", "none", "null", "na", "n/a", "number", "no"}:
     return False
-  # Require at least 4 digits or masked X/* characters so words like "None" or "VIRTUAL" never match
   return bool(re.search(r"[0-9X*]{4,}", v, re.IGNORECASE))
 
 
@@ -191,9 +409,8 @@ def extract_account_number(
     raw_df: pd.DataFrame,
     parsed_table_df: pd.DataFrame,
     bank_cfg: dict,
-    file_path: Path | None = None,
 ) -> str:
-  """Extracts account number from table column, header rows, or filename."""
+  """Extracts account number strictly from a table column or top header rows via regex."""
   acct_col = (bank_cfg.get("account_col") or "").strip()
   if acct_col and acct_col in parsed_table_df.columns:
     vals = parsed_table_df[acct_col].dropna().astype(str).str.strip()
@@ -209,16 +426,13 @@ def extract_account_number(
 
   for _, row in raw_df.head(45).iterrows():
     cells = [
-        str(v).strip()
+        _clean_cell_text(v)
         for v in row.values
-        if pd.notna(v)
-        and str(v).strip()
-        and str(v).strip().lower() not in {"nan", "none"}
+        if _clean_cell_text(v) and _clean_cell_text(v).lower() not in {"nan", "none"}
     ]
     if not cells:
       continue
 
-    # Deduplicate adjacent identical cells from unmerging (e.g., SBI)
     dedup_cells = []
     for c in cells:
       if not dedup_cells or dedup_cells[-1] != c:
@@ -230,36 +444,59 @@ def extract_account_number(
       if _is_valid_acct(candidate):
         return candidate
 
-  # Fallback: extract account number from filename (e.g., XXXXXXXX5371, 370200100000814, 52952040242)
-  if file_path is not None:
-    fn_match = re.search(
-        r"(?:^|[_\-\s])([X*]{4,}\d{3,6}|\d{9,18})(?:$|[_\-\s\.])",
-        file_path.stem,
-    )
-    if fn_match and _is_valid_acct(fn_match.group(1)):
-      return fn_match.group(1)
-
   return "UNKNOWN_ACCT"
 
 
+def parse_dates(series: pd.Series, date_format) -> pd.Series:
+  """Parses Excel date/datetime objects and string dates using explicit formats."""
+  is_dt_obj = series.map(lambda x: hasattr(x, "year"))
+  parsed = pd.Series(pd.NaT, index=series.index, dtype="datetime64[ns]")
 
-def parse_dates(series: pd.Series, date_format: str | None) -> pd.Series:
-  """Parses Excel date/datetime objects and string dates reliably."""
-  parsed = pd.to_datetime(series, errors="coerce")
+  if is_dt_obj.any():
+    parsed.loc[is_dt_obj] = pd.to_datetime(series.loc[is_dt_obj], errors="coerce")
 
   remaining_mask = parsed.isna() & series.notna()
   if remaining_mask.any():
-    str_vals = series[remaining_mask].astype(str).str.strip()
-    if date_format:
-      from_fmt = pd.to_datetime(str_vals, format=date_format, errors="coerce")
-    else:
-      from_fmt = pd.Series(pd.NaT, index=str_vals.index)
+    str_vals = series[remaining_mask].map(_clean_cell_text)
+    cleaned_vals = str_vals.str.replace(r"\s+00:00:00$", "", regex=True)
+    normalized_dots = cleaned_vals.str.replace(".", "/", regex=False)
 
-    still_nat = from_fmt.isna()
-    if still_nat.any():
-      from_fmt.loc[still_nat] = pd.to_datetime(
-          str_vals[still_nat], dayfirst=True, errors="coerce"
+    from_fmt = pd.Series(pd.NaT, index=str_vals.index, dtype="datetime64[ns]")
+    candidate_fmts = _date_formats(date_format) + [
+        "%d/%m/%Y",
+        "%d/%m/%y",
+        "%d-%m-%Y",
+        "%d-%m-%y",
+        "%d-%b-%Y",
+        "%d-%b-%y",
+        "%d %b %Y",
+        "%d %b %y",
+        "%Y-%m-%d",
+        "%Y-%m-%d %H:%M:%S",
+    ]
+    seen = set()
+    ordered_fmts = []
+    for fmt in candidate_fmts:
+      if fmt not in seen:
+        seen.add(fmt)
+        ordered_fmts.append(fmt)
+
+    for fmt in ordered_fmts:
+      still_nat = from_fmt.isna()
+      if not still_nat.any():
+        break
+      parsed_try = pd.to_datetime(
+          cleaned_vals[still_nat], format=fmt, errors="coerce"
       )
+      missing_try = parsed_try.isna()
+      if missing_try.any() and ("." in fmt or "/" in fmt):
+        norm_fmt = fmt.replace(".", "/")
+        parsed_try.loc[missing_try] = pd.to_datetime(
+            normalized_dots[still_nat][missing_try],
+            format=norm_fmt,
+            errors="coerce",
+        )
+      from_fmt.loc[still_nat] = parsed_try
 
     parsed.loc[remaining_mask] = from_fmt
 
@@ -316,27 +553,61 @@ def parse_statement(
     return pd.DataFrame()
 
   df = raw_df.iloc[header_idx + 1 :].copy()
-  df.columns = [str(c).strip() for c in raw_df.iloc[header_idx]]
+  df.columns = [_clean_cell_text(c) for c in raw_df.iloc[header_idx]]
+  _n_before_trim = len(df)
   df = trim_footer_rows(df)
+  if ext == ".pdf":
+    logger.info(
+        "PARSE DIAG '%s': raw=%s header_idx=%d header=%s rows_after_header=%d rows_after_footer_trim=%d",
+        file_path.name, raw_df.shape, header_idx,
+        [_clean_cell_text(c) for c in raw_df.iloc[header_idx]],
+        _n_before_trim, len(df),
+    )
 
-  date_col = bank_cfg["date_col"]
-  desc_col = bank_cfg["desc_col"]
-  cred_col = bank_cfg["credit_col"]
+  header_tokens = {
+      _clean_cell_text(c).lower()
+      for c in raw_df.iloc[header_idx]
+      if _clean_cell_text(c)
+  }
+  if header_tokens:
+    is_repeat_header = df.apply(
+        lambda r: len(
+            header_tokens.intersection(
+                {
+                    _clean_cell_text(v).lower()
+                    for v in r.values
+                    if _clean_cell_text(v)
+                }
+            )
+        )
+        >= 2,
+        axis=1,
+    )
+    df = df[~is_repeat_header].copy()
 
-  missing_cols = [c for c in [date_col, desc_col, cred_col] if c not in df.columns]
-  if missing_cols:
+  date_col = resolve_column(df.columns, bank_cfg.get("date_col"))
+  desc_col = resolve_column(df.columns, bank_cfg.get("desc_col"))
+  cred_col = resolve_column(df.columns, bank_cfg.get("credit_col"))
+
+  missing_labels = []
+  if not date_col and _col_candidates(bank_cfg.get("date_col")):
+    missing_labels.append(bank_cfg.get("date_col"))
+  if not desc_col and _col_candidates(bank_cfg.get("desc_col")):
+    missing_labels.append(bank_cfg.get("desc_col"))
+  if not cred_col and _col_candidates(bank_cfg.get("credit_col")):
+    missing_labels.append(bank_cfg.get("credit_col"))
+
+  if missing_labels or not all([date_col, desc_col, cred_col]):
     logger.warning(
         "Column mismatch in '%s' (%s). Missing %s; found %s",
         file_path.name,
         bank_name,
-        missing_cols,
+        missing_labels or ["unresolved required column"],
         df.columns.tolist(),
     )
     return pd.DataFrame()
 
-  
-  account_number = extract_account_number(raw_df, df, bank_cfg, file_path=file_path)
-  
+  account_number = extract_account_number(raw_df, df, bank_cfg)
   if account_number == "UNKNOWN_ACCT":
     logger.warning(
         "Could not detect account number in '%s' (%s); using 'UNKNOWN_ACCT'",
@@ -344,21 +615,11 @@ def parse_statement(
         bank_name,
     )
 
-  
-
   clean = pd.DataFrame(index=df.index)
   clean["Bank_Account"] = str(bank_name).strip()
   clean["Account_Number"] = str(account_number or "UNKNOWN_ACCT").strip()
   clean["Date"] = parse_dates(df[date_col], bank_cfg.get("date_format"))
-
-
-  clean["Description"] = (
-      df[desc_col]
-      .fillna("")
-      .astype(str)
-      .str.replace(r"\s+", " ", regex=True)
-      .str.strip()
-  )
+  clean["Description"] = df[desc_col].map(_clean_cell_text)
 
   amt_str = (
       df[cred_col]
@@ -368,22 +629,40 @@ def parse_statement(
   )
   clean["Amount"] = pd.to_numeric(amt_str, errors="coerce").fillna(0.0)
 
-  raw_date_str = df[date_col].fillna("").astype(str).str.strip()
-  non_empty_date_mask = (raw_date_str != "") & (raw_date_str.str.lower() != "nan")
+  raw_date_str = df[date_col].map(_clean_cell_text)
+  is_divider_row = raw_date_str.str.match(r"^[*\-=_\s]+$")
+  non_empty_date_mask = (
+      (raw_date_str != "")
+      & (raw_date_str.str.lower() != "nan")
+      & (~is_divider_row)
+  )
   has_txn_data_mask = (clean["Amount"] > 0) | (
-      (clean["Description"] != "") & (clean["Description"].str.lower() != "nan")
+      (clean["Description"] != "")
+      & (clean["Description"].str.lower() != "nan")
+      & (~clean["Description"].str.match(r"^[*\-=_\s]+$"))
   )
   bad_date_rows = clean[
       clean["Date"].isna() & (non_empty_date_mask | has_txn_data_mask)
   ]
   if len(bad_date_rows) > 0:
+    sample_bad = df.loc[
+        bad_date_rows.index, [date_col, desc_col, cred_col]
+    ].head(5)
     logger.warning(
-        "Skipped %d transaction row(s) with unparseable dates in '%s' (%s)",
+        "Skipped %d transaction row(s) with unparseable dates in '%s' (%s). Sample:\n%s",
         len(bad_date_rows),
         file_path.name,
         bank_name,
+        sample_bad.to_string(),
     )
 
+  if ext == ".pdf":
+    logger.info(
+        "PARSE DIAG '%s': rows=%d valid_dates=%d amount>0=%d | sample date=%r credit=%r",
+        file_path.name, len(clean), int(clean["Date"].notna().sum()),
+        int((clean["Amount"] > 0).sum()),
+        df[date_col].head(3).tolist(), df[cred_col].head(3).tolist(),
+    )
   clean = clean[(clean["Date"].notna()) & (clean["Amount"] > 0)].copy()
   clean["Year_Month"] = clean["Date"].dt.to_period("M").astype(str)
   clean["Date"] = clean["Date"].dt.strftime("%Y-%m-%d")
@@ -438,8 +717,6 @@ def write_df_to_worksheet(ws: gspread.Worksheet, df: pd.DataFrame):
   ws.freeze(rows=1)
 
 
-
-
 def run_consolidation():
   setup_logging()
   logger.info("========== Starting Household Income Consolidation ==========")
@@ -470,13 +747,18 @@ def run_consolidation():
       skipped_files += 1
       continue
 
-    # Replace lines 351-354 in run_consolidation():
     bank_key = next(
-        (b for b in bank_mappings if re.search(rf"(?:^|[_\-\s]){re.escape(b)}(?:$|[_\-\s\.])", file_path.stem, re.IGNORECASE)),
+        (
+            b
+            for b in bank_mappings
+            if re.search(
+                rf"(?:^|[_\-\s]){re.escape(b)}(?:$|[_\-\s\.])",
+                file_path.stem,
+                re.IGNORECASE,
+            )
+        ),
         None,
     )
-
-    
     if not bank_key:
       logger.warning(
           "Skipping '%s' — no bank prefix matched in rules_config.json",
@@ -556,19 +838,27 @@ def run_consolidation():
       ).copy()
       dedup_removed = len(combined_new) - len(master_df)
 
-    master_df.sort_values(
-        by=["Date", "Bank_Account", "Account_Number"], inplace=True
+    master_df = master_df.sort_values(
+        by=["Date", "Bank_Account", "Account_Number"]
     )
 
     income_only = master_df[master_df["Category"] != "Non-Income"].copy()
-    income_only["Bank_Account"] = income_only["Bank_Account"].fillna("").astype(str)
+    income_only["Bank_Account"] = (
+        income_only["Bank_Account"].fillna("").astype(str).str.strip()
+    )
     income_only["Account_Number"] = (
-        income_only["Account_Number"].fillna("UNKNOWN_ACCT").astype(str)
+        income_only["Account_Number"].fillna("UNKNOWN_ACCT").astype(str).str.strip()
     )
 
     if income_only.empty:
       monthly_summary = pd.DataFrame(
-          columns=["Category", "Sub_Category", "Bank_Account", "Account_Number", "Total"]
+          columns=[
+              "Category",
+              "Sub_Category",
+              "Bank_Account",
+              "Account_Number",
+              "Total",
+          ]
       )
     else:
       monthly_summary = pd.pivot_table(
@@ -580,7 +870,8 @@ def run_consolidation():
           fill_value=0.0,
           margins=True,
           margins_name="Total",
-          dropna=False,
+          dropna=True,
+          observed=True,
       )
       if isinstance(monthly_summary.columns, pd.MultiIndex):
         monthly_summary.columns = [

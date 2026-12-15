@@ -1,20 +1,49 @@
-2026-12-14 11:37:55 | INFO     | ========== Starting Household Income Consolidation ==========
-2026-12-14 11:37:55 | INFO     | Found 10 file(s) in '/home/jyotirishikesh/projects/household_income/statements'
-2026-12-14 11:37:55 | WARNING  | Skipped 12 transaction row(s) with unparseable dates in 'HDFC_Acct_Statement_XXXXXXXX5371_18072026.xls' (HDFC)
-2026-12-14 11:37:55 | INFO     | Parsed 12 credit row(s) from 'HDFC_Acct_Statement_XXXXXXXX5371_18072026.xls' (HDFC | Acct: nan)
-2026-12-14 11:37:55 | INFO     | Parsed 28 credit row(s) from 'IB_AccountStatement (1).xlsx' (IB | Acct: nan)
-2026-12-14 11:37:55 | INFO     | Parsed 26 credit row(s) from 'IB_AccountStatement (2).xlsx' (IB | Acct: nan)
-2026-12-14 11:37:55 | INFO     | Parsed 24 credit row(s) from 'IB_AccountStatement.xlsx' (IB | Acct: nan)
-2026-12-14 11:37:55 | INFO     | Parsed 26 credit row(s) from 'ICICI_OpTransactionHistory18-07-2026 (1).xls' (ICICI | Acct: nan)
-2026-12-14 11:37:55 | INFO     | Parsed 19 credit row(s) from 'ICICI_OpTransactionHistory18-07-2026 (2).xls' (ICICI | Acct: nan)
-2026-12-14 11:37:55 | INFO     | Parsed 9 credit row(s) from 'ICICI_OpTransactionHistory18-07-2026.xls' (ICICI | Acct: nan)
-2026-12-14 11:37:55 | WARNING  | Skipped 1 transaction row(s) with unparseable dates in 'SACO_370200100000814_18072026.xls' (SACO)
-2026-12-14 11:37:55 | INFO     | Parsed 10 credit row(s) from 'SACO_370200100000814_18072026.xls' (SACO | Acct: nan)
-2026-12-14 11:37:55 | WARNING  | Skipped 6 transaction row(s) with unparseable dates in 'SBI_AccountStatement_18072026_124307_52952040242.xlsx' (SBI)
-2026-12-14 11:37:55 | INFO     | Parsed 6 credit row(s) from 'SBI_AccountStatement_18072026_124307_52952040242.xlsx' (SBI | Acct: nan)
-2026-12-14 11:37:55 | INFO     | Parsed 33 credit row(s) from 'TMB_CustomOPTransactionHistoryReportSat_Jul_18_2026_11_32_23_AM.xls' (TMB | Acct: nan)
-2026-12-14 11:37:55 | INFO     | File summary: 10 succeeded, 0 failed, 0 skipped
-2026-12-14 11:38:00 | INFO     | Top uncategorized descriptions:
-Description
-    28
-2026-12-14 11:38:00 | INFO     | Synced to Google Sheets! Total unique rows: 193 | Duplicates skipped: 0 | Uncategorized to review: 28
+2026-12-15 10:12:17 | INFO     | ========== Starting Household Income Consolidation ==========
+2026-12-15 10:12:17 | INFO     | Found 10 file(s) in '/home/jyotirishikesh/projects/household_income/statements'
+2026-12-15 10:12:17 | INFO     | Parsed 12 credit row(s) from 'HDFC_Acct_Statement_XXXXXXXX5371_18072026.xls' (HDFC | Acct: 02391050025371)
+2026-12-15 10:12:17 | INFO     | Parsed 28 credit row(s) from 'IB_AccountStatement (1).xlsx' (IB | Acct: 430549358)
+2026-12-15 10:12:17 | INFO     | Parsed 26 credit row(s) from 'IB_AccountStatement (2).xlsx' (IB | Acct: 730622851)
+2026-12-15 10:12:17 | INFO     | Parsed 24 credit row(s) from 'IB_AccountStatement.xlsx' (IB | Acct: 800037600)
+2026-12-15 10:12:17 | INFO     | PDF DIAG 'ICICI_OpTransactionHistory15-12-2026 (1).pdf' p1: words=256, tables=1, table_rows=1, has_dates=False, h_edges=292
+2026-12-15 10:12:18 | INFO     | PDF 'ICICI_OpTransactionHistory15-12-2026 (1).pdf' page 1: ruled-table extraction found no data rows; used geometry-based extraction (19 rows)
+2026-12-15 10:12:18 | INFO     | PDF DIAG 'ICICI_OpTransactionHistory15-12-2026 (1).pdf' p2: words=238, tables=1, table_rows=1, has_dates=False, h_edges=348
+2026-12-15 10:12:18 | INFO     | PDF 'ICICI_OpTransactionHistory15-12-2026 (1).pdf' page 2: ruled-table extraction found no data rows; used geometry-based extraction (23 rows)
+2026-12-15 10:12:18 | INFO     | PDF DIAG 'ICICI_OpTransactionHistory15-12-2026 (1).pdf' p3: words=265, tables=1, table_rows=1, has_dates=False, h_edges=348
+2026-12-15 10:12:18 | INFO     | PDF 'ICICI_OpTransactionHistory15-12-2026 (1).pdf' page 3: ruled-table extraction found no data rows; used geometry-based extraction (23 rows)
+2026-12-15 10:12:18 | INFO     | PDF DIAG 'ICICI_OpTransactionHistory15-12-2026 (1).pdf' p4: words=305, tables=2, table_rows=3, has_dates=False, h_edges=143
+2026-12-15 10:12:18 | INFO     | PDF 'ICICI_OpTransactionHistory15-12-2026 (1).pdf' page 4: ruled-table extraction found no data rows; used geometry-based extraction (8 rows)
+2026-12-15 10:12:18 | INFO     | PDF DIAG 'ICICI_OpTransactionHistory15-12-2026 (1).pdf': total extracted rows=74
+2026-12-15 10:12:18 | INFO     | PDF DIAG sample row: ['Statement of Transactions in Account no. 002001519538 in INR for the period September 15, 2026 - December 15, 2026']
+2026-12-15 10:12:18 | INFO     | PDF DIAG sample row: ['S No.', 'Transaction Date', 'Cheque Number', 'Transaction Remarks', 'Withdrawal Amount (INR)', 'Deposit Amount (INR)', 'Balance (INR)']
+2026-12-15 10:12:18 | INFO     | PDF DIAG sample row: ['1', '18.09.2026', '', 'Jyoti Rish MMT/IMPS/626115264152/Jyoti Rish/UTIB0000400', '11282.00', '', '82663.76']
+2026-12-15 10:12:18 | INFO     | PDF DIAG sample row: ['2', '18.09.2026', '', 'RISHIKESH MMT/IMPS/626115266439/RISHIKESH /UTIB0000400', '1650.00', '', '81013.76']
+2026-12-15 10:12:18 | INFO     | PDF DIAG sample row: ['3', '18.09.2026', '', 'RISHIKESH MMT/IMPS/626115268805/RISHIKESH /BKID0000132', '10000.00', '', '71013.76']
+2026-12-15 10:12:18 | INFO     | PDF DIAG sample row: ['4', '18.09.2026', '', 'JYOTI RISH MMT/IMPS/626115269505/JYOTI RISH/HDFC0000258', '10000.00', '', '61013.76']
+2026-12-15 10:12:18 | INFO     | PARSE DIAG 'ICICI_OpTransactionHistory15-12-2026 (1).pdf': raw=(74, 7) header_idx=1 header=['S No.', 'Transaction Date', 'Cheque Number', 'Transaction Remarks', 'Withdrawal Amount (INR)', 'Deposit Amount (INR)', 'Balance (INR)'] rows_after_header=72 rows_after_footer_trim=72
+2026-12-15 10:12:18 | INFO     | PARSE DIAG 'ICICI_OpTransactionHistory15-12-2026 (1).pdf': rows=69 valid_dates=69 amount>0=35 | sample date=['18.09.2026', '18.09.2026', '18.09.2026'] credit=['', '', '']
+2026-12-15 10:12:18 | INFO     | Parsed 35 credit row(s) from 'ICICI_OpTransactionHistory15-12-2026 (1).pdf' (ICICI | Acct: 002001519538)
+2026-12-15 10:12:19 | INFO     | PDF DIAG 'ICICI_OpTransactionHistory15-12-2026.pdf' p1: words=312, tables=1, table_rows=1, has_dates=False, h_edges=348
+2026-12-15 10:12:19 | INFO     | PDF 'ICICI_OpTransactionHistory15-12-2026.pdf' page 1: ruled-table extraction found no data rows; used geometry-based extraction (23 rows)
+2026-12-15 10:12:19 | INFO     | PDF DIAG 'ICICI_OpTransactionHistory15-12-2026.pdf' p2: words=312, tables=1, table_rows=1, has_dates=False, h_edges=404
+2026-12-15 10:12:19 | INFO     | PDF 'ICICI_OpTransactionHistory15-12-2026.pdf' page 2: ruled-table extraction found no data rows; used geometry-based extraction (27 rows)
+2026-12-15 10:12:19 | INFO     | PDF DIAG 'ICICI_OpTransactionHistory15-12-2026.pdf' p3: words=280, tables=1, table_rows=1, has_dates=False, h_edges=378
+2026-12-15 10:12:19 | INFO     | PDF 'ICICI_OpTransactionHistory15-12-2026.pdf' page 3: ruled-table extraction found no data rows; used geometry-based extraction (25 rows)
+2026-12-15 10:12:19 | INFO     | PDF DIAG 'ICICI_OpTransactionHistory15-12-2026.pdf' p4: words=214, tables=1, table_rows=2, has_dates=False, h_edges=11
+2026-12-15 10:12:19 | INFO     | PDF DIAG 'ICICI_OpTransactionHistory15-12-2026.pdf': total extracted rows=78
+2026-12-15 10:12:19 | INFO     | PDF DIAG sample row: ['Statement of Transactions in Account no. 007401534287 in INR for the period September 15, 2026 - December 15, 2026']
+2026-12-15 10:12:19 | INFO     | PDF DIAG sample row: ['S No.', 'Transaction Date', 'Cheque Number', 'Transaction Remarks', 'Withdrawal Amount (INR)', 'Deposit Amount (INR)', 'Balance (INR)']
+2026-12-15 10:12:19 | INFO     | PDF DIAG sample row: ['1', '15.09.2026', '', 'NACH trxn ACH/POWER GRID CORPORATI/107711756', '', '28.75', '117144.93']
+2026-12-15 10:12:19 | INFO     | PDF DIAG sample row: ['2', '15.09.2026', '', 'NACH trxn ACH/GLENMARK PHARMACEUTI/000000000004819005262580802 815', '', '25.00', '117169.93']
+2026-12-15 10:12:19 | INFO     | PDF DIAG sample row: ['3', '16.09.2026', '', 'NACH trxn ACH/IOCL/33343586', '', '1437.50', '118607.43']
+2026-12-15 10:12:19 | INFO     | PDF DIAG sample row: ['4', '17.09.2026', '', 'NACH trxn ACH/OIL AND NATURAL GAS/2333180', '', '740.00', '119347.43']
+2026-12-15 10:12:20 | INFO     | PARSE DIAG 'ICICI_OpTransactionHistory15-12-2026.pdf': raw=(78, 7) header_idx=1 header=['S No.', 'Transaction Date', 'Cheque Number', 'Transaction Remarks', 'Withdrawal Amount (INR)', 'Deposit Amount (INR)', 'Balance (INR)'] rows_after_header=76 rows_after_footer_trim=75
+2026-12-15 10:12:20 | INFO     | PARSE DIAG 'ICICI_OpTransactionHistory15-12-2026.pdf': rows=73 valid_dates=72 amount>0=64 | sample date=['15.09.2026', '15.09.2026', '16.09.2026'] credit=['28.75', '25.00', '1437.50']
+2026-12-15 10:12:20 | INFO     | Parsed 64 credit row(s) from 'ICICI_OpTransactionHistory15-12-2026.pdf' (ICICI | Acct: 007401534287)
+2026-12-15 10:12:20 | INFO     | Parsed 9 credit row(s) from 'ICICI_OpTransactionHistory18-07-2026.xls' (ICICI | Acct: 002001002995)
+2026-12-15 10:12:20 | INFO     | Parsed 10 credit row(s) from 'SACO_370200100000814_18072026.xls' (SACO | Acct: 370200100000814)
+2026-12-15 10:12:20 | INFO     | Parsed 6 credit row(s) from 'SBI_AccountStatement_18072026_124307_52952040242.xlsx' (SBI | Acct: 54022301478)
+2026-12-15 10:12:20 | INFO     | Parsed 33 credit row(s) from 'TMB_CustomOPTransactionHistoryReportSat_Jul_18_2026_11_32_23_AM.xls' (TMB | Acct: 117100050254018)
+2026-12-15 10:12:20 | INFO     | File summary: 10 succeeded, 0 failed, 0 skipped
+2026-12-15 10:12:21 | INFO     | Creating missing worksheet tab: 'Ledger'
+2026-12-15 10:12:23 | INFO     | Creating missing worksheet tab: 'Monthly_Income_Statement'
+2026-12-15 10:12:26 | INFO     | Synced to Google Sheets! Total unique rows: 247 | Duplicates skipped: 0 | Uncategorized to review: 0

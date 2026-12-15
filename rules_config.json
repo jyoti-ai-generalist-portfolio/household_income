@@ -7,19 +7,28 @@
   },
   "bank_mappings": {
     "ICICI": {
-      "date_col": "Value Date",
+      "date_col": [
+        "Value Date",
+        "Transaction Date"
+      ],
       "desc_col": "Transaction Remarks",
-      "credit_col": "Deposit Amount(INR)",
-      "date_format": "%d/%m/%Y",
+      "credit_col": [
+        "Deposit Amount(INR)",
+        "Deposit Amount (INR)"
+      ],
+      "date_format": [
+        "%d/%m/%Y",
+        "%d.%m.%Y"
+      ],
       "account_col": "",
-      "account_regex": "(?:Account\\s*(?:No\\.?|Number|#)|A/?c\\s*(?:No\\.?|Number)?)\\s*[:\\-–]?\\s*([X*0-9A-Za-z\\-]{4,25})"
+      "account_regex": "(?:Account\\s*(?:No\\.?|Number|#)|A/?c\\s*(?:No\\.?|Number)?)\\s*[:\\-\u2013]?\\s*([X*0-9A-Za-z\\-]{4,25})"
     },
     "HDFC": {
       "date_col": "Date",
       "desc_col": "Narration",
       "credit_col": "Deposit Amt.",
       "date_format": "%d/%m/%y",
-       "account_col": "",
+      "account_col": "",
       "account_regex": ""
     },
     "SBI": {
@@ -31,12 +40,12 @@
       "account_col": "",
       "account_regex": ""
     },
-     "TMB": {
+    "TMB": {
       "date_col": "Date",
       "desc_col": "Remarks",
       "credit_col": "Credit",
       "date_format": "%d/%m/%Y",
-       "account_col": "",
+      "account_col": "",
       "account_regex": ""
     },
     "SACO": {
@@ -44,7 +53,7 @@
       "desc_col": "Narration",
       "credit_col": "Credit",
       "date_format": "%d %b %Y",
-       "account_col": "",
+      "account_col": "",
       "account_regex": ""
     },
     "IB": {
@@ -52,7 +61,7 @@
       "desc_col": "Description",
       "credit_col": "Credit Amount",
       "date_format": "%d/%m/%Y",
-       "account_col": "",
+      "account_col": "",
       "account_regex": ""
     },
     "BOI": {
@@ -60,7 +69,7 @@
       "desc_col": "Description",
       "credit_col": "Credit",
       "date_format": "%d %b %Y",
-       "account_col": "",
+      "account_col": "",
       "account_regex": ""
     }
   },
@@ -81,12 +90,12 @@
       "sub_category": "SB Interest"
     },
     {
-      "pattern": "(?i)(ach-cr|ach/.*div|ach/[a-z0-9\\s]+/[0-9]+|dividend|ecs-cr.*div|\\bdiv\\b|idcw|icici\\s*home\\s*finance)",
+      "pattern": "(?i)(ach-cr|ach/.*div|\\bach/[^/]+/[a-z0-9]+|dividend|ecs-cr.*div|\\bdiv(?=\\d|\\b)|idcw|icici\\s*home\\s*finance)",
       "category": "Investment & Capital",
       "sub_category": "Dividend"
     },
     {
-      "pattern": "(?i)(annuity|pension|lic.*pen|\\bnps\\b|eps)",
+      "pattern": "(?i)(annuity|prudential\\s*life|pension|lic.*pen|\\bnps\\b|eps)",
       "category": "Retirement & Transfers",
       "sub_category": "Annuity / Pension"
     },
