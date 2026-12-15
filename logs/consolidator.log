@@ -47,3 +47,354 @@
 2026-12-15 10:12:21 | INFO     | Creating missing worksheet tab: 'Ledger'
 2026-12-15 10:12:23 | INFO     | Creating missing worksheet tab: 'Monthly_Income_Statement'
 2026-12-15 10:12:26 | INFO     | Synced to Google Sheets! Total unique rows: 247 | Duplicates skipped: 0 | Uncategorized to review: 0
+2026-12-15 11:01:42 | INFO     | PDF DIAG 'ICICI_OpTransactionHistory15-12-2026 (1).pdf' p1: words=256, tables=1, table_rows=1, has_dates=False, h_edges=292
+2026-12-15 11:01:42 | INFO     | PDF 'ICICI_OpTransactionHistory15-12-2026 (1).pdf' page 1: ruled-table extraction found no data rows; used geometry-based extraction (19 rows)
+2026-12-15 11:01:42 | INFO     | PDF DIAG 'ICICI_OpTransactionHistory15-12-2026 (1).pdf' p2: words=238, tables=1, table_rows=1, has_dates=False, h_edges=348
+2026-12-15 11:01:42 | INFO     | PDF 'ICICI_OpTransactionHistory15-12-2026 (1).pdf' page 2: ruled-table extraction found no data rows; used geometry-based extraction (23 rows)
+2026-12-15 11:01:42 | INFO     | PDF DIAG 'ICICI_OpTransactionHistory15-12-2026 (1).pdf' p3: words=265, tables=1, table_rows=1, has_dates=False, h_edges=348
+2026-12-15 11:01:42 | INFO     | PDF 'ICICI_OpTransactionHistory15-12-2026 (1).pdf' page 3: ruled-table extraction found no data rows; used geometry-based extraction (23 rows)
+2026-12-15 11:01:43 | INFO     | PDF DIAG 'ICICI_OpTransactionHistory15-12-2026 (1).pdf' p4: words=305, tables=2, table_rows=3, has_dates=False, h_edges=143
+2026-12-15 11:01:43 | INFO     | PDF 'ICICI_OpTransactionHistory15-12-2026 (1).pdf' page 4: ruled-table extraction found no data rows; used geometry-based extraction (8 rows)
+2026-12-15 11:01:43 | INFO     | PDF DIAG 'ICICI_OpTransactionHistory15-12-2026 (1).pdf': total extracted rows=74
+2026-12-15 11:01:43 | INFO     | PDF DIAG sample row: ['Statement of Transactions in Account no. 002001519538 in INR for the period September 15, 2026 - December 15, 2026']
+2026-12-15 11:01:43 | INFO     | PDF DIAG sample row: ['S No.', 'Transaction Date', 'Cheque Number', 'Transaction Remarks', 'Withdrawal Amount (INR)', 'Deposit Amount (INR)', 'Balance (INR)']
+2026-12-15 11:01:43 | INFO     | PDF DIAG sample row: ['1', '18.09.2026', '', 'Jyoti Rish MMT/IMPS/626115264152/Jyoti Rish/UTIB0000400', '11282.00', '', '82663.76']
+2026-12-15 11:01:43 | INFO     | PDF DIAG sample row: ['2', '18.09.2026', '', 'RISHIKESH MMT/IMPS/626115266439/RISHIKESH /UTIB0000400', '1650.00', '', '81013.76']
+2026-12-15 11:01:43 | INFO     | PDF DIAG sample row: ['3', '18.09.2026', '', 'RISHIKESH MMT/IMPS/626115268805/RISHIKESH /BKID0000132', '10000.00', '', '71013.76']
+2026-12-15 11:01:43 | INFO     | PDF DIAG sample row: ['4', '18.09.2026', '', 'JYOTI RISH MMT/IMPS/626115269505/JYOTI RISH/HDFC0000258', '10000.00', '', '61013.76']
+2026-12-15 11:01:43 | INFO     | PARSE DIAG 'ICICI_OpTransactionHistory15-12-2026 (1).pdf': raw=(74, 7) header_idx=1 header=['S No.', 'Transaction Date', 'Cheque Number', 'Transaction Remarks', 'Withdrawal Amount (INR)', 'Deposit Amount (INR)', 'Balance (INR)'] rows_after_header=72 rows_after_footer_trim=72
+2026-12-15 11:01:43 | INFO     | PARSE DIAG 'ICICI_OpTransactionHistory15-12-2026 (1).pdf': rows=69 valid_dates=69 amount>0=35 | sample date=['18.09.2026', '18.09.2026', '18.09.2026'] credit=['', '', '']
+2026-12-15 11:01:43 | INFO     | PDF DIAG 'ICICI_OpTransactionHistory15-12-2026.pdf' p1: words=312, tables=1, table_rows=1, has_dates=False, h_edges=348
+2026-12-15 11:01:43 | INFO     | PDF 'ICICI_OpTransactionHistory15-12-2026.pdf' page 1: ruled-table extraction found no data rows; used geometry-based extraction (23 rows)
+2026-12-15 11:01:43 | INFO     | PDF DIAG 'ICICI_OpTransactionHistory15-12-2026.pdf' p2: words=312, tables=1, table_rows=1, has_dates=False, h_edges=404
+2026-12-15 11:01:43 | INFO     | PDF 'ICICI_OpTransactionHistory15-12-2026.pdf' page 2: ruled-table extraction found no data rows; used geometry-based extraction (27 rows)
+2026-12-15 11:01:44 | INFO     | PDF DIAG 'ICICI_OpTransactionHistory15-12-2026.pdf' p3: words=280, tables=1, table_rows=1, has_dates=False, h_edges=378
+2026-12-15 11:01:44 | INFO     | PDF 'ICICI_OpTransactionHistory15-12-2026.pdf' page 3: ruled-table extraction found no data rows; used geometry-based extraction (25 rows)
+2026-12-15 11:01:44 | INFO     | PDF DIAG 'ICICI_OpTransactionHistory15-12-2026.pdf' p4: words=214, tables=1, table_rows=2, has_dates=False, h_edges=11
+2026-12-15 11:01:44 | INFO     | PDF DIAG 'ICICI_OpTransactionHistory15-12-2026.pdf': total extracted rows=78
+2026-12-15 11:01:44 | INFO     | PDF DIAG sample row: ['Statement of Transactions in Account no. 007401534287 in INR for the period September 15, 2026 - December 15, 2026']
+2026-12-15 11:01:44 | INFO     | PDF DIAG sample row: ['S No.', 'Transaction Date', 'Cheque Number', 'Transaction Remarks', 'Withdrawal Amount (INR)', 'Deposit Amount (INR)', 'Balance (INR)']
+2026-12-15 11:01:44 | INFO     | PDF DIAG sample row: ['1', '15.09.2026', '', 'NACH trxn ACH/POWER GRID CORPORATI/107711756', '', '28.75', '117144.93']
+2026-12-15 11:01:44 | INFO     | PDF DIAG sample row: ['2', '15.09.2026', '', 'NACH trxn ACH/GLENMARK PHARMACEUTI/000000000004819005262580802 815', '', '25.00', '117169.93']
+2026-12-15 11:01:44 | INFO     | PDF DIAG sample row: ['3', '16.09.2026', '', 'NACH trxn ACH/IOCL/33343586', '', '1437.50', '118607.43']
+2026-12-15 11:01:44 | INFO     | PDF DIAG sample row: ['4', '17.09.2026', '', 'NACH trxn ACH/OIL AND NATURAL GAS/2333180', '', '740.00', '119347.43']
+2026-12-15 11:01:44 | INFO     | PARSE DIAG 'ICICI_OpTransactionHistory15-12-2026.pdf': raw=(78, 7) header_idx=1 header=['S No.', 'Transaction Date', 'Cheque Number', 'Transaction Remarks', 'Withdrawal Amount (INR)', 'Deposit Amount (INR)', 'Balance (INR)'] rows_after_header=76 rows_after_footer_trim=75
+2026-12-15 11:01:44 | INFO     | PARSE DIAG 'ICICI_OpTransactionHistory15-12-2026.pdf': rows=73 valid_dates=72 amount>0=64 | sample date=['15.09.2026', '15.09.2026', '16.09.2026'] credit=['28.75', '25.00', '1437.50']
+2026-12-15 11:03:43 | INFO     | Creating missing worksheet tab: 'Ledger'
+2026-12-15 11:07:12 | WARNING  | Could not locate header row in 'HDFC_Acct_Statement_XXXXXXXX9464_02032026 (1).xls' (HDFC). Expected columns like ['Date', 'Narration', 'Deposit Amt.']
+2026-12-15 11:07:12 | WARNING  | Could not locate header row in 'HDFC_Acct_Statement_XXXXXXXX9464_02032026.xls' (HDFC). Expected columns like ['Date', 'Narration', 'Deposit Amt.']
+2026-12-15 11:07:12 | WARNING  | Could not locate header row in 'IB_AccountStatement (1).xlsx' (IB). Expected columns like ['Txn Date', 'Description', 'Credit Amount']
+2026-12-15 11:07:12 | WARNING  | Could not locate header row in 'IB_AccountStatement (2).xlsx' (IB). Expected columns like ['Txn Date', 'Description', 'Credit Amount']
+2026-12-15 11:07:12 | WARNING  | Could not locate header row in 'IB_AccountStatement.xlsx' (IB). Expected columns like ['Txn Date', 'Description', 'Credit Amount']
+2026-12-15 11:07:13 | ERROR    | FAILED processing 'SBI_AccountStatement_02032026_122106_PUSHP04021942.xlsx'
+Traceback (most recent call last):
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 762, in parse_files
+    parsed = parse_statement(file_path, bank_key, bank_mappings[bank_key])
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 520, in parse_statement
+    raw_df = load_excel_unmerged(file_path, password=password)
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 130, in load_excel_unmerged
+    office_file.decrypt(decrypted_stream)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/home/jyotirishikesh/projects/household_income/.venv/lib/python3.14/site-packages/msoffcrypto/format/ooxml.py", line 306, in decrypt
+    raise exceptions.InvalidKeyError(
+        "The file could not be decrypted with this password"
+    )
+msoffcrypto.exceptions.InvalidKeyError: The file could not be decrypted with this password
+2026-12-15 11:14:32 | WARNING  | Could not locate header row in 'HDFC_Acct_Statement_XXXXXXXX9464_02032026 (1).xls' (HDFC). Expected columns like ['Date', 'Narration', 'Deposit Amt.']
+2026-12-15 11:14:32 | WARNING  | Could not locate header row in 'HDFC_Acct_Statement_XXXXXXXX9464_02032026.xls' (HDFC). Expected columns like ['Date', 'Narration', 'Deposit Amt.']
+2026-12-15 11:14:32 | ERROR    | FAILED processing 'IB_AccountStatement (1).xlsx'
+Traceback (most recent call last):
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 762, in parse_files
+    parsed = parse_statement(file_path, bank_key, bank_mappings[bank_key])
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 622, in parse_statement
+    clean["Description"] = df[desc_col].map(_clean_cell_text)
+    ~~~~~^^^^^^^^^^^^^^^
+  File "/home/jyotirishikesh/projects/household_income/.venv/lib/python3.14/site-packages/pandas/core/frame.py", line 4649, in __setitem__
+    self._set_item_frame_value(key, value)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "/home/jyotirishikesh/projects/household_income/.venv/lib/python3.14/site-packages/pandas/core/frame.py", line 4834, in _set_item_frame_value
+    raise ValueError(
+    ...<2 lines>...
+    )
+ValueError: Cannot set a DataFrame with multiple columns to the single column Description
+2026-12-15 11:14:32 | ERROR    | FAILED processing 'IB_AccountStatement (2).xlsx'
+Traceback (most recent call last):
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 762, in parse_files
+    parsed = parse_statement(file_path, bank_key, bank_mappings[bank_key])
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 622, in parse_statement
+    clean["Description"] = df[desc_col].map(_clean_cell_text)
+    ~~~~~^^^^^^^^^^^^^^^
+  File "/home/jyotirishikesh/projects/household_income/.venv/lib/python3.14/site-packages/pandas/core/frame.py", line 4649, in __setitem__
+    self._set_item_frame_value(key, value)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "/home/jyotirishikesh/projects/household_income/.venv/lib/python3.14/site-packages/pandas/core/frame.py", line 4834, in _set_item_frame_value
+    raise ValueError(
+    ...<2 lines>...
+    )
+ValueError: Cannot set a DataFrame with multiple columns to the single column Description
+2026-12-15 11:14:33 | ERROR    | FAILED processing 'IB_AccountStatement.xlsx'
+Traceback (most recent call last):
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 762, in parse_files
+    parsed = parse_statement(file_path, bank_key, bank_mappings[bank_key])
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 622, in parse_statement
+    clean["Description"] = df[desc_col].map(_clean_cell_text)
+    ~~~~~^^^^^^^^^^^^^^^
+  File "/home/jyotirishikesh/projects/household_income/.venv/lib/python3.14/site-packages/pandas/core/frame.py", line 4649, in __setitem__
+    self._set_item_frame_value(key, value)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "/home/jyotirishikesh/projects/household_income/.venv/lib/python3.14/site-packages/pandas/core/frame.py", line 4834, in _set_item_frame_value
+    raise ValueError(
+    ...<2 lines>...
+    )
+ValueError: Cannot set a DataFrame with multiple columns to the single column Description
+2026-12-15 11:16:09 | INFO     | Creating missing worksheet tab: 'Monthly_Income_Statement'
+2026-12-15 11:25:02 | ERROR    | FAILED processing 'HDFC_Acct_Statement_XXXXXXXX2456_02032026 (1).xls'
+Traceback (most recent call last):
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 776, in parse_files
+    parsed = parse_statement(file_path, bank_key, bank_mappings[bank_key])
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 587, in parse_statement
+    is_repeat_header = df.apply(
+                       ^^
+UnboundLocalError: cannot access local variable 'df' where it is not associated with a value
+2026-12-15 11:25:02 | ERROR    | FAILED processing 'HDFC_Acct_Statement_XXXXXXXX2456_02032026.xls'
+Traceback (most recent call last):
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 776, in parse_files
+    parsed = parse_statement(file_path, bank_key, bank_mappings[bank_key])
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 587, in parse_statement
+    is_repeat_header = df.apply(
+                       ^^
+UnboundLocalError: cannot access local variable 'df' where it is not associated with a value
+2026-12-15 11:25:02 | ERROR    | FAILED processing 'HDFC_Acct_Statement_XXXXXXXX5371_02032026 (1).xls'
+Traceback (most recent call last):
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 776, in parse_files
+    parsed = parse_statement(file_path, bank_key, bank_mappings[bank_key])
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 587, in parse_statement
+    is_repeat_header = df.apply(
+                       ^^
+UnboundLocalError: cannot access local variable 'df' where it is not associated with a value
+2026-12-15 11:25:02 | ERROR    | FAILED processing 'HDFC_Acct_Statement_XXXXXXXX5371_02032026.xls'
+Traceback (most recent call last):
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 776, in parse_files
+    parsed = parse_statement(file_path, bank_key, bank_mappings[bank_key])
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 587, in parse_statement
+    is_repeat_header = df.apply(
+                       ^^
+UnboundLocalError: cannot access local variable 'df' where it is not associated with a value
+2026-12-15 11:25:02 | WARNING  | Could not locate header row in 'HDFC_Acct_Statement_XXXXXXXX9464_02032026 (1).xls' (HDFC). Expected columns like ['Date', 'Narration', 'Deposit Amt.']
+2026-12-15 11:25:02 | WARNING  | Could not locate header row in 'HDFC_Acct_Statement_XXXXXXXX9464_02032026.xls' (HDFC). Expected columns like ['Date', 'Narration', 'Deposit Amt.']
+2026-12-15 11:25:03 | ERROR    | FAILED processing 'IB_AccountStatement (1).xlsx'
+Traceback (most recent call last):
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 776, in parse_files
+    parsed = parse_statement(file_path, bank_key, bank_mappings[bank_key])
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 587, in parse_statement
+    is_repeat_header = df.apply(
+                       ^^
+UnboundLocalError: cannot access local variable 'df' where it is not associated with a value
+2026-12-15 11:25:03 | ERROR    | FAILED processing 'IB_AccountStatement (2).xlsx'
+Traceback (most recent call last):
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 776, in parse_files
+    parsed = parse_statement(file_path, bank_key, bank_mappings[bank_key])
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 587, in parse_statement
+    is_repeat_header = df.apply(
+                       ^^
+UnboundLocalError: cannot access local variable 'df' where it is not associated with a value
+2026-12-15 11:25:03 | ERROR    | FAILED processing 'IB_AccountStatement.xlsx'
+Traceback (most recent call last):
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 776, in parse_files
+    parsed = parse_statement(file_path, bank_key, bank_mappings[bank_key])
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 587, in parse_statement
+    is_repeat_header = df.apply(
+                       ^^
+UnboundLocalError: cannot access local variable 'df' where it is not associated with a value
+2026-12-15 11:25:03 | ERROR    | FAILED processing 'ICICI_OpTransactionHistory02-03-2026 (1).xls'
+Traceback (most recent call last):
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 776, in parse_files
+    parsed = parse_statement(file_path, bank_key, bank_mappings[bank_key])
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 587, in parse_statement
+    is_repeat_header = df.apply(
+                       ^^
+UnboundLocalError: cannot access local variable 'df' where it is not associated with a value
+2026-12-15 11:25:03 | ERROR    | FAILED processing 'ICICI_OpTransactionHistory02-03-2026 (2).xls'
+Traceback (most recent call last):
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 776, in parse_files
+    parsed = parse_statement(file_path, bank_key, bank_mappings[bank_key])
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 587, in parse_statement
+    is_repeat_header = df.apply(
+                       ^^
+UnboundLocalError: cannot access local variable 'df' where it is not associated with a value
+2026-12-15 11:25:03 | ERROR    | FAILED processing 'ICICI_OpTransactionHistory02-03-2026 (3).xls'
+Traceback (most recent call last):
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 776, in parse_files
+    parsed = parse_statement(file_path, bank_key, bank_mappings[bank_key])
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 587, in parse_statement
+    is_repeat_header = df.apply(
+                       ^^
+UnboundLocalError: cannot access local variable 'df' where it is not associated with a value
+2026-12-15 11:25:03 | ERROR    | FAILED processing 'ICICI_OpTransactionHistory02-03-2026.xls'
+Traceback (most recent call last):
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 776, in parse_files
+    parsed = parse_statement(file_path, bank_key, bank_mappings[bank_key])
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 587, in parse_statement
+    is_repeat_header = df.apply(
+                       ^^
+UnboundLocalError: cannot access local variable 'df' where it is not associated with a value
+2026-12-15 11:25:03 | ERROR    | FAILED processing 'SACO_370200100000814_02032026.xls'
+Traceback (most recent call last):
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 776, in parse_files
+    parsed = parse_statement(file_path, bank_key, bank_mappings[bank_key])
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 587, in parse_statement
+    is_repeat_header = df.apply(
+                       ^^
+UnboundLocalError: cannot access local variable 'df' where it is not associated with a value
+2026-12-15 11:25:03 | ERROR    | FAILED processing 'TMB_CustomOPTransactionHistoryReportMon_Mar_02_2026_12_14_54_PM.xls'
+Traceback (most recent call last):
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 776, in parse_files
+    parsed = parse_statement(file_path, bank_key, bank_mappings[bank_key])
+  File "/home/jyotirishikesh/projects/household_income/consolidator.py", line 587, in parse_statement
+    is_repeat_header = df.apply(
+                       ^^
+UnboundLocalError: cannot access local variable 'df' where it is not associated with a value
+2026-12-15 11:27:18 | WARNING  | Skipped 9 transaction row(s) with unparseable dates in 'HDFC_Acct_Statement_XXXXXXXX2456_02032026 (1).xls' (HDFC). Sample:
+                      Date          Narration Deposit Amt.
+133  STATEMENT SUMMARY  :-                NaN          NaN
+134        Opening Balance                NaN      Credits
+135               19494.38                NaN     60498.84
+138                    NaN                NaN            3
+141          Generated On:  02-Mar-2026 12:10          NET
+2026-12-15 11:27:18 | WARNING  | Skipped 9 transaction row(s) with unparseable dates in 'HDFC_Acct_Statement_XXXXXXXX2456_02032026.xls' (HDFC). Sample:
+                      Date          Narration Deposit Amt.
+137  STATEMENT SUMMARY  :-                NaN          NaN
+138        Opening Balance                NaN      Credits
+139                12677.4                NaN     65487.09
+142                    NaN                NaN            6
+145          Generated On:  02-Mar-2026 12:09          NET
+2026-12-15 11:27:18 | WARNING  | Skipped 9 transaction row(s) with unparseable dates in 'HDFC_Acct_Statement_XXXXXXXX5371_02032026 (1).xls' (HDFC). Sample:
+                     Date          Narration Deposit Amt.
+48  STATEMENT SUMMARY  :-                NaN          NaN
+49        Opening Balance                NaN      Credits
+50              170872.41                NaN        21250
+53                    NaN                NaN           10
+56          Generated On:  02-Mar-2026 12:13          NET
+2026-12-15 11:27:18 | WARNING  | Skipped 9 transaction row(s) with unparseable dates in 'HDFC_Acct_Statement_XXXXXXXX5371_02032026.xls' (HDFC). Sample:
+                     Date          Narration Deposit Amt.
+48  STATEMENT SUMMARY  :-                NaN          NaN
+49        Opening Balance                NaN      Credits
+50              151226.08                NaN     36771.33
+53                    NaN                NaN           11
+56          Generated On:  02-Mar-2026 12:13          NET
+2026-12-15 11:27:18 | WARNING  | Could not locate header row in 'HDFC_Acct_Statement_XXXXXXXX9464_02032026 (1).xls' (HDFC). Expected columns like ['Date', 'Narration', 'Deposit Amt.']
+2026-12-15 11:27:18 | WARNING  | Could not locate header row in 'HDFC_Acct_Statement_XXXXXXXX9464_02032026.xls' (HDFC). Expected columns like ['Date', 'Narration', 'Deposit Amt.']
+2026-12-15 11:27:19 | WARNING  | Skipped 3 transaction row(s) with unparseable dates in 'IB_AccountStatement (1).xlsx' (IB). Sample:
+                 Date Transaction Details            Credits
+42     Ending Balance      Ending Balance                   
+44              Total               Total       INR 3,146.00
+47  Indian Bank |  |    Indian Bank |  |   Indian Bank |  | 
+2026-12-15 11:27:19 | WARNING  | Skipped 3 transaction row(s) with unparseable dates in 'IB_AccountStatement (2).xlsx' (IB). Sample:
+                 Date Transaction Details            Credits
+39     Ending Balance      Ending Balance                   
+41              Total               Total       INR 3,150.00
+44  Indian Bank |  |    Indian Bank |  |   Indian Bank |  | 
+2026-12-15 11:27:19 | WARNING  | Skipped 3 transaction row(s) with unparseable dates in 'IB_AccountStatement.xlsx' (IB). Sample:
+                 Date Transaction Details            Credits
+43     Ending Balance      Ending Balance                   
+45              Total               Total      INR 12,234.00
+48  Indian Bank |  |    Indian Bank |  |   Indian Bank |  | 
+2026-12-15 11:27:19 | WARNING  | Skipped 1 transaction row(s) with unparseable dates in 'TMB_CustomOPTransactionHistoryReportMon_Mar_02_2026_12_14_54_PM.xls' (TMB). Sample:
+   Date Remarks     Credit
+59  NaN     NaN  718791.00
+2026-12-15 11:35:17 | WARNING  | Skipped 9 transaction row(s) with unparseable dates in 'HDFC_Acct_Statement_XXXXXXXX2456_02032026 (1).xls' (HDFC). Sample:
+                      Date          Narration Deposit Amt.
+133  STATEMENT SUMMARY  :-                NaN          NaN
+134        Opening Balance                NaN      Credits
+135               19494.38                NaN     60498.84
+138                    NaN                NaN            3
+141          Generated On:  02-Mar-2026 12:10          NET
+2026-12-15 11:35:17 | WARNING  | Skipped 9 transaction row(s) with unparseable dates in 'HDFC_Acct_Statement_XXXXXXXX2456_02032026.xls' (HDFC). Sample:
+                      Date          Narration Deposit Amt.
+137  STATEMENT SUMMARY  :-                NaN          NaN
+138        Opening Balance                NaN      Credits
+139                12677.4                NaN     65487.09
+142                    NaN                NaN            6
+145          Generated On:  02-Mar-2026 12:09          NET
+2026-12-15 11:35:17 | WARNING  | Skipped 9 transaction row(s) with unparseable dates in 'HDFC_Acct_Statement_XXXXXXXX5371_02032026 (1).xls' (HDFC). Sample:
+                     Date          Narration Deposit Amt.
+48  STATEMENT SUMMARY  :-                NaN          NaN
+49        Opening Balance                NaN      Credits
+50              170872.41                NaN        21250
+53                    NaN                NaN           10
+56          Generated On:  02-Mar-2026 12:13          NET
+2026-12-15 11:35:17 | WARNING  | Skipped 9 transaction row(s) with unparseable dates in 'HDFC_Acct_Statement_XXXXXXXX5371_02032026.xls' (HDFC). Sample:
+                     Date          Narration Deposit Amt.
+48  STATEMENT SUMMARY  :-                NaN          NaN
+49        Opening Balance                NaN      Credits
+50              151226.08                NaN     36771.33
+53                    NaN                NaN           11
+56          Generated On:  02-Mar-2026 12:13          NET
+2026-12-15 11:35:17 | WARNING  | Could not locate header row in 'HDFC_Acct_Statement_XXXXXXXX9464_02032026 (1).xls' (HDFC). Expected columns like ['Date', 'Narration', 'Deposit Amt.']
+2026-12-15 11:35:17 | WARNING  | Could not locate header row in 'HDFC_Acct_Statement_XXXXXXXX9464_02032026.xls' (HDFC). Expected columns like ['Date', 'Narration', 'Deposit Amt.']
+2026-12-15 11:35:18 | WARNING  | Skipped 3 transaction row(s) with unparseable dates in 'IB_AccountStatement (1).xlsx' (IB). Sample:
+                 Date Transaction Details            Credits
+42     Ending Balance      Ending Balance                   
+44              Total               Total       INR 3,146.00
+47  Indian Bank |  |    Indian Bank |  |   Indian Bank |  | 
+2026-12-15 11:35:18 | WARNING  | Skipped 3 transaction row(s) with unparseable dates in 'IB_AccountStatement (2).xlsx' (IB). Sample:
+                 Date Transaction Details            Credits
+39     Ending Balance      Ending Balance                   
+41              Total               Total       INR 3,150.00
+44  Indian Bank |  |    Indian Bank |  |   Indian Bank |  | 
+2026-12-15 11:35:18 | WARNING  | Skipped 3 transaction row(s) with unparseable dates in 'IB_AccountStatement.xlsx' (IB). Sample:
+                 Date Transaction Details            Credits
+43     Ending Balance      Ending Balance                   
+45              Total               Total      INR 12,234.00
+48  Indian Bank |  |    Indian Bank |  |   Indian Bank |  | 
+2026-12-15 11:35:18 | WARNING  | Skipped 1 transaction row(s) with unparseable dates in 'TMB_CustomOPTransactionHistoryReportMon_Mar_02_2026_12_14_54_PM.xls' (TMB). Sample:
+   Date Remarks     Credit
+59  NaN     NaN  718791.00
+2026-12-15 11:36:55 | WARNING  | Skipped 9 transaction row(s) with unparseable dates in 'HDFC_Acct_Statement_XXXXXXXX2456_02032026 (1).xls' (HDFC). Sample:
+                      Date          Narration Deposit Amt.
+133  STATEMENT SUMMARY  :-                NaN          NaN
+134        Opening Balance                NaN      Credits
+135               19494.38                NaN     60498.84
+138                    NaN                NaN            3
+141          Generated On:  02-Mar-2026 12:10          NET
+2026-12-15 11:36:56 | WARNING  | Skipped 9 transaction row(s) with unparseable dates in 'HDFC_Acct_Statement_XXXXXXXX2456_02032026.xls' (HDFC). Sample:
+                      Date          Narration Deposit Amt.
+137  STATEMENT SUMMARY  :-                NaN          NaN
+138        Opening Balance                NaN      Credits
+139                12677.4                NaN     65487.09
+142                    NaN                NaN            6
+145          Generated On:  02-Mar-2026 12:09          NET
+2026-12-15 11:36:56 | WARNING  | Skipped 9 transaction row(s) with unparseable dates in 'HDFC_Acct_Statement_XXXXXXXX5371_02032026 (1).xls' (HDFC). Sample:
+                     Date          Narration Deposit Amt.
+48  STATEMENT SUMMARY  :-                NaN          NaN
+49        Opening Balance                NaN      Credits
+50              170872.41                NaN        21250
+53                    NaN                NaN           10
+56          Generated On:  02-Mar-2026 12:13          NET
+2026-12-15 11:36:56 | WARNING  | Skipped 9 transaction row(s) with unparseable dates in 'HDFC_Acct_Statement_XXXXXXXX5371_02032026.xls' (HDFC). Sample:
+                     Date          Narration Deposit Amt.
+48  STATEMENT SUMMARY  :-                NaN          NaN
+49        Opening Balance                NaN      Credits
+50              151226.08                NaN     36771.33
+53                    NaN                NaN           11
+56          Generated On:  02-Mar-2026 12:13          NET
+2026-12-15 11:36:56 | WARNING  | Could not locate header row in 'HDFC_Acct_Statement_XXXXXXXX9464_02032026 (1).xls' (HDFC). Expected columns like ['Date', 'Narration', 'Deposit Amt.']
+2026-12-15 11:36:56 | WARNING  | Could not locate header row in 'HDFC_Acct_Statement_XXXXXXXX9464_02032026.xls' (HDFC). Expected columns like ['Date', 'Narration', 'Deposit Amt.']
+2026-12-15 11:36:56 | WARNING  | Skipped 3 transaction row(s) with unparseable dates in 'IB_AccountStatement (1).xlsx' (IB). Sample:
+                 Date Transaction Details            Credits
+42     Ending Balance      Ending Balance                   
+44              Total               Total       INR 3,146.00
+47  Indian Bank |  |    Indian Bank |  |   Indian Bank |  | 
+2026-12-15 11:36:56 | WARNING  | Skipped 3 transaction row(s) with unparseable dates in 'IB_AccountStatement (2).xlsx' (IB). Sample:
+                 Date Transaction Details            Credits
+39     Ending Balance      Ending Balance                   
+41              Total               Total       INR 3,150.00
+44  Indian Bank |  |    Indian Bank |  |   Indian Bank |  | 
+2026-12-15 11:36:56 | WARNING  | Skipped 3 transaction row(s) with unparseable dates in 'IB_AccountStatement.xlsx' (IB). Sample:
+                 Date Transaction Details            Credits
+43     Ending Balance      Ending Balance                   
+45              Total               Total      INR 12,234.00
+48  Indian Bank |  |    Indian Bank |  |   Indian Bank |  | 
+2026-12-15 11:36:57 | WARNING  | Skipped 1 transaction row(s) with unparseable dates in 'TMB_CustomOPTransactionHistoryReportMon_Mar_02_2026_12_14_54_PM.xls' (TMB). Sample:
+   Date Remarks     Credit
+59  NaN     NaN  718791.00

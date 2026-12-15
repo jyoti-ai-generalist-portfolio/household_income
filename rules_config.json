@@ -9,19 +9,22 @@
     "ICICI": {
       "date_col": [
         "Value Date",
-        "Transaction Date"
+        "Transaction Date",
+        "Date"
       ],
       "desc_col": "Transaction Remarks",
       "credit_col": [
         "Deposit Amount(INR)",
-        "Deposit Amount (INR)"
+        "Deposit Amount (INR)",
+        "Deposits"
       ],
       "date_format": [
         "%d/%m/%Y",
-        "%d.%m.%Y"
+        "%d.%m.%Y",
+        "%d-%m-%Y"
       ],
       "account_col": "",
-      "account_regex": "(?:Account\\s*(?:No\\.?|Number|#)|A/?c\\s*(?:No\\.?|Number)?)\\s*[:\\-\u2013]?\\s*([X*0-9A-Za-z\\-]{4,25})"
+      "account_regex": "(?:Account\\s*(?:No\\.?|Number|#)|A/?c\\s*(?:No\\.?|Number)?)\\s*[:\\-–]?\\s*([X*0-9A-Za-z\\-]{4,25})"
     },
     "HDFC": {
       "date_col": "Date",
@@ -57,10 +60,22 @@
       "account_regex": ""
     },
     "IB": {
-      "date_col": "Txn Date",
-      "desc_col": "Description",
-      "credit_col": "Credit Amount",
-      "date_format": "%d/%m/%Y",
+      "date_col": [
+        "Txn Date",
+        "Date"
+      ],
+      "desc_col": [
+        "Description",
+        "Transaction Details"
+      ],
+      "credit_col": [
+        "Credit Amount",
+        "Credits"
+      ],
+      "date_format": [
+        "%d/%m/%Y",
+        "%d %b %Y"
+      ],
       "account_col": "",
       "account_regex": ""
     },
@@ -80,7 +95,17 @@
       "sub_category": "FD Interest"
     },
     {
-      "pattern": "(?i)(fd\\s*clos|self|own\\s*a/?c|own\\s*account|trf\\s*from|sweep\\s*from|closure\\s*proceeds|fd\\s*mat|bil/inft/.*rent|/family/|\\brishikesh\\b|\\bjyoti\\b|\\bjyothi\\b|\\bjahnavi\\b|\\bpushpa\\b|\\bramaswami\\b|\\bparthasarathi\\b|\\bparth\\b)",
+      "pattern": "(?i)(fd\\s*closure|closure\\s*proceeds|premature\\s*closure|deposit\\s*closure|\\bclosure\\b)",
+      "category": "Non-Income",
+      "sub_category": "FD Principal / Maturity"
+    },
+    {
+      "pattern": "(?i)(itdtax\\s*refund|itd\\s*refund|tax\\s*refund|income\\s*tax\\s*refund|sbin0000tbu)",
+      "category": "Non-Income",
+      "sub_category": "Tax Reimbursement"
+    },
+    {
+      "pattern": "(?i)(self|own\\s*a/?c|own\\s*account|trf\\s*from|sweep\\s*from|bil/inft/.*rent|/family/|\\brishikesh\\b|\\bjyoti\\b|\\bjyothi\\b|\\bjahnavi\\b|\\bpushpa\\b|\\bramaswami\\b|\\bparthasarathi\\b|\\bparth\\b)",
       "category": "Non-Income",
       "sub_category": "Internal Family Transfer"
     },
@@ -88,6 +113,11 @@
       "pattern": "(?i)(credit\\s*interest|interest\\s*paid|interes\\s*t\\s*credit|int\\.pd|sb\\s*int|interest\\s*credited|saving.*int|int\\s*on\\s*sb)",
       "category": "Interest Income",
       "sub_category": "SB Interest"
+    },
+    {
+      "pattern": "(?i)(hdfcsec|hdfc\\s*securities(?:\\s*ltd)?)",
+      "category": "Investment & Capital",
+      "sub_category": "Share Sale"
     },
     {
       "pattern": "(?i)(ach-cr|ach/.*div|\\bach/[^/]+/[a-z0-9]+|dividend|ecs-cr.*div|\\bdiv(?=\\d|\\b)|idcw|icici\\s*home\\s*finance)",

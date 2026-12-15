@@ -554,8 +554,22 @@ def parse_statement(
 
   df = raw_df.iloc[header_idx + 1 :].copy()
   df.columns = [_clean_cell_text(c) for c in raw_df.iloc[header_idx]]
+
+  # Deduplicate column names caused by horizontally merged header cells (e.g. Indian Bank)
+  seen_cols = {}
+  unique_cols = []
+  for col in df.columns:
+    if col in seen_cols:
+      seen_cols[col] += 1
+      unique_cols.append(f"{col}_{seen_cols[col]}")
+    else:
+      seen_cols[col] = 0
+      unique_cols.append(col)
+  df.columns = unique_cols
   _n_before_trim = len(df)
-  df = trim_footer_rows(df)
+    
+
+
   if ext == ".pdf":
     logger.info(
         "PARSE DIAG '%s': raw=%s header_idx=%d header=%s rows_after_header=%d rows_after_footer_trim=%d",
@@ -708,6 +722,88 @@ def generate_hashes(df: pd.DataFrame) -> pd.Series:
   )
 
 
+class _WarningCollector(logging.Handler):
+  """Collects WARNING+ messages so the UI can show them per file."""
+
+  def __init__(self):
+    super().__init__(logging.WARNING)
+    self.messages = []
+
+  def emit(self, record):
+    try:
+      self.messages.append(record.getMessage().splitlines()[0])
+    except Exception:
+      pass
+
+
+def detect_bank_key(file_path: Path, bank_mappings: dict):
+  return next(
+      (
+          b
+          for b in bank_mappings
+          if re.search(
+              rf"(?:^|[_\-\s]){re.escape(b)}(?:$|[_\-\s\.])",
+              file_path.stem,
+              re.IGNORECASE,
+          )
+      ),
+      None,
+  )
+
+
+def parse_files(file_paths, cfg: dict):
+  """Parses statement files and categorizes rows. No Google Sheets access.
+
+  Returns (rows_df with LEDGER_COLS, per-file report as list of dicts).
+  """
+  bank_mappings = cfg["bank_mappings"]
+  rules = cfg["categorization_rules"]
+  frames, report = [], []
+
+  for file_path in sorted(map(Path, file_paths), key=lambda p: p.name.lower()):
+    entry = {"File": file_path.name, "Bank": "", "Rows": 0, "Status": "", "Notes": ""}
+    collector = _WarningCollector()
+    logger.addHandler(collector)
+    try:
+      if file_path.name.startswith("~$"):
+        entry["Status"] = "Skipped (temporary file)"
+        continue
+      bank_key = detect_bank_key(file_path, bank_mappings)
+      if not bank_key:
+        entry["Status"] = "Skipped (no bank name in file name)"
+        continue
+      entry["Bank"] = bank_key
+      parsed = parse_statement(file_path, bank_key, bank_mappings[bank_key])
+      if parsed.empty:
+        entry["Status"] = "No credit rows found"
+        continue
+      parsed["Txn_Hash"] = generate_hashes(parsed)
+      parsed["Source_File"] = file_path.name
+      frames.append(parsed)
+      entry["Rows"] = len(parsed)
+      entry["Status"] = "OK"
+    except Exception as exc:
+      logger.exception("FAILED processing '%s'", file_path.name)
+      entry["Status"] = "Failed"
+      entry["Notes"] = str(exc)
+    finally:
+      logger.removeHandler(collector)
+      if collector.messages and not entry["Notes"]:
+        entry["Notes"] = " | ".join(dict.fromkeys(collector.messages))
+      report.append(entry)
+
+  if not frames:
+    return pd.DataFrame(columns=LEDGER_COLS), report
+
+  combined = pd.concat(frames, ignore_index=True)
+  cats = combined["Description"].apply(lambda d: categorize_row(d, rules))
+  combined["Category"] = [c[0] for c in cats]
+  combined["Sub_Category"] = [c[1] for c in cats]
+  combined = combined.drop_duplicates(subset=["Txn_Hash"], keep="first")
+  return combined[LEDGER_COLS].reset_index(drop=True), report
+
+
+
 def write_df_to_worksheet(ws: gspread.Worksheet, df: pd.DataFrame):
   """Clears worksheet and writes headers + rows in a single batch API call."""
   ws.clear()
@@ -817,7 +913,7 @@ def run_consolidation():
   try:
     spreadsheet = connect_sheet(gs_cfg)
     ledger_ws = get_or_create_worksheet(spreadsheet, gs_cfg["ledger_tab"])
-    existing_records = ledger_ws.get_all_records()
+    existing_records = ledger_ws.get_all_records(numericise_ignore=["all"])
 
     if existing_records:
       existing_df = pd.DataFrame(existing_records)
