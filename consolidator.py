@@ -502,6 +502,22 @@ def parse_dates(series: pd.Series, date_format) -> pd.Series:
 
   return parsed
 
+def merge_wrapped_rows(df, date_col, desc_col, joiner=""):
+  """Appends remarks-only continuation rows to the transaction above."""
+  df = df.copy()
+  target, drop = None, []
+  for idx, row in df.iterrows():
+    filled = {c for c, v in row.items() if _clean_cell_text(v).lower() not in {"", "nan"}}
+    if date_col in filled:
+      target = idx
+    elif filled == {desc_col} and target is not None:
+      df.at[target, desc_col] = (_clean_cell_text(df.at[target, desc_col]) + joiner
+                                 + _clean_cell_text(row[desc_col]))
+      drop.append(idx)
+    else:
+      target = None
+  return df.drop(index=drop)
+
 
 def parse_statement(
     file_path: Path, bank_name: str, bank_cfg: dict
@@ -620,7 +636,8 @@ def parse_statement(
         df.columns.tolist(),
     )
     return pd.DataFrame()
-
+  if bank_cfg.get("merge_wrapped_rows"):
+    df = merge_wrapped_rows(df, date_col, desc_col)
   account_number = extract_account_number(raw_df, df, bank_cfg)
   if account_number == "UNKNOWN_ACCT":
     logger.warning(
@@ -691,8 +708,11 @@ def parse_statement(
   ]]
 
 
-def categorize_row(description: str, rules: list[dict]) -> tuple[str, str]:
+def categorize_row(description: str, rules: list[dict], bank: str = "") -> tuple[str, str]:
   for rule in rules:
+    banks = rule.get("banks")
+    if banks and bank not in banks:
+      continue
     if re.search(rule["pattern"], description):
       exclude_pat = rule.get("exclude_pattern")
       if exclude_pat and re.search(exclude_pat, description):
@@ -796,7 +816,9 @@ def parse_files(file_paths, cfg: dict):
     return pd.DataFrame(columns=LEDGER_COLS), report
 
   combined = pd.concat(frames, ignore_index=True)
-  cats = combined["Description"].apply(lambda d: categorize_row(d, rules))
+  cats = combined.apply(
+      lambda r: categorize_row(r["Description"], rules, r["Bank_Account"]), axis=1)
+
   combined["Category"] = [c[0] for c in cats]
   combined["Sub_Category"] = [c[1] for c in cats]
   combined = combined.drop_duplicates(subset=["Txn_Hash"], keep="first")
@@ -905,7 +927,9 @@ def run_consolidation():
     return
 
   combined_new = pd.concat(all_new_records, ignore_index=True)
-  cats = combined_new["Description"].apply(lambda d: categorize_row(d, rules))
+  cats = combined_new.apply(
+    lambda r: categorize_row(r["Description"], rules, r["Bank_Account"]), axis=1)
+
   combined_new["Category"] = [c[0] for c in cats]
   combined_new["Sub_Category"] = [c[1] for c in cats]
   combined_new = combined_new[LEDGER_COLS]

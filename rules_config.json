@@ -23,6 +23,7 @@
         "%d.%m.%Y",
         "%d-%m-%Y"
       ],
+      "merge_wrapped_rows": true,
       "account_col": "",
       "account_regex": "(?:Account\\s*(?:No\\.?|Number|#)|A/?c\\s*(?:No\\.?|Number)?)\\s*[:\\-–]?\\s*([X*0-9A-Za-z\\-]{4,25})"
     },
@@ -95,7 +96,7 @@
       "sub_category": "FD Interest"
     },
     {
-      "pattern": "(?i)(fd\\s*closure|closure\\s*proceeds|premature\\s*closure|deposit\\s*closure|\\bclosure\\b)",
+      "pattern": "(?i)(fd\\s*closure|closure\\s*proceeds|principal\\s*auto\\s*redeem|premature\\s*closure|deposit\\s*closure|\\bclosure\\b)",
       "category": "Non-Income",
       "sub_category": "FD Principal / Maturity"
     },
@@ -105,7 +106,12 @@
       "sub_category": "Tax Reimbursement"
     },
     {
-      "pattern": "(?i)(self|own\\s*a/?c|own\\s*account|trf\\s*from|sweep\\s*from|bil/inft/.*rent|/family/|\\brishikesh\\b|\\bjyoti\\b|\\bjyothi\\b|\\bjahnavi\\b|\\bpushpa\\b|\\bramaswami\\b|\\bparthasarathi\\b|\\bparth\\b)",
+      "pattern": "(?i)refund",
+      "category": "Non-Income",
+      "sub_category": "Refunds of payments made"
+    },
+    {
+      "pattern": "(?i)(self|own\\s*a/?c|own\\s*account|trf\\s*from|sweep\\s*from|bil/inft/.*rent|/family/|\\brishikesh\\b|\\bjyoti\\b|\\bjyothi\\b|\\bjahnavi\\b|\\bpushpa\\b|\\bramaswami\\b|\\bparthasarathi\\b|\\bparth\\b|jyoth?i\\s*rishi)",
       "category": "Non-Income",
       "sub_category": "Internal Family Transfer"
     },
@@ -115,14 +121,30 @@
       "sub_category": "SB Interest"
     },
     {
+      "pattern": "(?i)(national\\s*securities\\s*depository)",
+      "category": "Interest Income",
+      "sub_category": "Gold Bond Interest"
+    },
+    {
       "pattern": "(?i)(hdfcsec|hdfc\\s*securities(?:\\s*ltd)?)",
       "category": "Investment & Capital",
       "sub_category": "Share Sale"
     },
     {
-      "pattern": "(?i)(ach-cr|ach/.*div|\\bach/[^/]+/[a-z0-9]+|dividend|ecs-cr.*div|\\bdiv(?=\\d|\\b)|idcw|icici\\s*home\\s*finance)",
+      "pattern": "(?i)(ach-cr|ach/.*div|\\bach/[^/]+/[a-z0-9]+|dividend|ecs-cr.*div|\\bdiv(?=\\d|\\b)|idcw|icici\\s*home\\s*finance|nexus\\s+\\w+\\s+trust)",
       "category": "Investment & Capital",
       "sub_category": "Dividend"
+    },
+    {
+      "pattern": "(?i)generali\\b",
+      "category": "Retirement & Transfers",
+      "sub_category": "Life Insurance Money Back"
+    },
+    {
+      "pattern": "(?i)icici\\s*prudential",
+      "banks": ["SACO"],
+      "category": "Retirement & Transfers",
+      "sub_category": "Life Insurance Money Back"
     },
     {
       "pattern": "(?i)(annuity|prudential\\s*life|pension|lic.*pen|\\bnps\\b|eps)",
@@ -136,7 +158,7 @@
     },
     {
       "pattern": "(?i)(^upi/|mmt/imps|imps|neft|\\brent\\b)",
-      "exclude_pattern": "(?i)(\\brishikesh\\b|\\bjyoti\\b|\\bjyothi\\b|\\bjahnavi\\b|\\bpushpa\\b|\\bramaswami\\b|\\bparthasarathi\\b|\\bparth\\b)",
+      "exclude_pattern": "(?i)(\\brishikesh\\b|\\bjyoti\\b|\\bjyothi\\b|\\bjahnavi\\b|\\bpushpa\\b|\\bramaswami\\b|\\bparthasarathi\\b|\\bparth\\b|jyoth?i\\s*rishi)",
       "category": "Earned Income",
       "sub_category": "Rental Income"
     }

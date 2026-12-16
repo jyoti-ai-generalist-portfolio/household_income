@@ -1,10 +1,10 @@
-pandas
-ipykernel
+streamlit>=1.40
+pandas>=2.2
+numpy
+gspread>=6.0
 openpyxl
-pdfplumber
-gspread
-google-auth
 msoffcrypto-tool
-xlrd
+pdfplumber
 python-calamine
-streamlit
+google-auth
+xlrd

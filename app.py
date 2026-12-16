@@ -90,9 +90,13 @@ def _rows_for_sheet(df: pd.DataFrame) -> list:
 
 def append_ledger_rows(new_df: pd.DataFrame) -> None:
   ws = _ledger_ws()
-  if not ws.get_all_values():
+  first = ws.row_values(1)
+  if not any(first):
     ws.update(range_name="A1", values=[LEDGER_COLS], value_input_option="RAW")
     ws.freeze(rows=1)
+  elif "Txn_Hash" not in first:
+    raise RuntimeError("The Ledger tab has data but no header row. "
+                       "Clear the tab, then import again.")
   ws.append_rows(_rows_for_sheet(new_df), value_input_option="RAW")
 
 
@@ -146,8 +150,9 @@ def after_ledger_change() -> None:
     if year not in years and years:
       year = max(years)
     write_summary_tab(ledger, year)
-  except Exception as exc:  # summary tab is derived data; never block the save
-    st.warning(f"Saved, but could not refresh the summary tab: {exc}")
+  except Exception as exc:
+    cs.logger.exception("Summary tab refresh failed")
+    st.session_state["flash_error"] = f"Saved, but the summary tab failed: {exc}"
 
 
 # --------------------------------------------------------------------------
@@ -565,6 +570,9 @@ def main():
   msg = st.session_state.pop("flash", None)
   if msg:
     st.toast(msg)
+    err = st.session_state.pop("flash_error", None)
+    if err:
+      st.error(err)
   try:
     {"Import statements": page_import,
      "Monthly income statement": page_summary,
