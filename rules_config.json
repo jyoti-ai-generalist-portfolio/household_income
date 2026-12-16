@@ -3,7 +3,13 @@
     "credentials_file": "service_account.json",
     "spreadsheet_id": "1CLfm50UKPosMj-dSlpr46wWZ9wmrkmKJ91HHLAdqkto",
     "ledger_tab": "Ledger",
-    "summary_tab": "Monthly_Income_Statement"
+    "summary_tab": "Monthly_Income_Statement",
+    "fd_tab": "FD"
+  },
+  "fd": {
+    "tolerance_pct": 10.5,
+    "owners": ["Jyoti Rishikesh", "Pushpa Parthasarathy", "Rishikesh Parthasarathi", "Jahnavi Rishikesh"],
+    "bank_aliases": {"state bank": "SBI", "indian bank": "IB", "bank of india": "BOI", "tamilnad": "TMB"}
   },
   "bank_mappings": {
     "ICICI": {
@@ -92,6 +98,7 @@
   "categorization_rules": [
     {
       "pattern": "(?i)(fd\\s*int|td\\s*int|term\\s*deposit\\s*int|fixed\\s*deposit\\s*int|^fd\\b|int\\s+trf\\s+frm|int\\s+on\\s+fd|^iofor|int:[0-9]+|monthly\\s+interest\\s+credit)",
+      "exclude_pattern": "(?i)(closure|proceeds|auto\\s*redeem)",
       "category": "Interest Income",
       "sub_category": "FD Interest"
     },

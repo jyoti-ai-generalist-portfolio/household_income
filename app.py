@@ -18,6 +18,7 @@ from gspread.exceptions import WorksheetNotFound  # noqa: F401  (used by consoli
 from gspread.utils import rowcol_to_a1
 
 import consolidator as cs
+import fd
 
 LEDGER_COLS = cs.LEDGER_COLS
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -495,6 +496,10 @@ def page_ledger():
 
 def page_summary():
   st.header("Monthly income statement")
+  try:
+    fd.maturing_panel()
+  except Exception as exc:
+    st.warning(f"FD summary unavailable: {exc}")
   ledger = load_ledger()
   if ledger.empty:
     st.info("The ledger is empty. Import some statements first.")
@@ -540,9 +545,9 @@ def page_summary():
 def sidebar():
   st.sidebar.title("Income Consolidator")
   page = st.sidebar.radio(
-      "Go to", ["Import statements", "Monthly income statement", "Ledger (edit rows)"])
+      "Go to", ["Import statements", "Monthly income statement", "Ledger (edit rows)", "Fixed deposits"])
   if st.sidebar.button("Refresh from Google Sheets"):
-    load_ledger.clear()
+    st.cache_data.clear()
     st.rerun()
 
   with st.sidebar.expander("Add a Category > Sub_Category"):
@@ -566,6 +571,7 @@ def sidebar():
 def main():
   st.set_page_config(page_title="Income Consolidator", layout="wide")
   _init_logging()
+  fd.init(get_spreadsheet, load_ledger, inr)
   page = sidebar()
   msg = st.session_state.pop("flash", None)
   if msg:
@@ -576,7 +582,8 @@ def main():
   try:
     {"Import statements": page_import,
      "Monthly income statement": page_summary,
-     "Ledger (edit rows)": page_ledger}[page]()
+     "Ledger (edit rows)": page_ledger,
+     "Fixed deposits": fd.page_fd}[page]()
   except Exception as exc:
     st.error(f"Something went wrong: {exc}")
     st.caption("Check that service_account.json is next to app.py and that the Google Sheet "
