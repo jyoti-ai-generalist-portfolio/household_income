@@ -313,6 +313,12 @@ def reconcile(fds, ledger, first, last, tol):
   def status(r):
     if r["Expected"] == 0:
       return "Unexpected credit"
+    if abs(r["Difference"]) <= r["Expected"] * 0.005:
+      return "OK"
+    # TDS withheld, with 1.5% slack for day-count and rounding differences
+    tds = cs.load_config().get("fd", {}).get("tds_pct", 10)
+    if r["Expected"] * (1 - tds / 100 - 0.015) <= r["Received"] < r["Expected"]:
+      return "OK (after TDS)"
     if abs(r["Difference"]) <= r["Expected"] * tol / 100:
       return "OK"
     if r["Difference"] > 0:
@@ -326,17 +332,43 @@ def reconcile(fds, ledger, first, last, tol):
 
 
 # ---------------- FD-wise ledger mapping ----------------
-def match_fd(desc, bank, account, when, fds):
+def _digits(number):
+  """For narration matching: 'IOFor00123' and 'TD00123' both become '123'."""
+  return re.sub(r"\D", "", _text(number)).lstrip("0")
+
+
+def _named(issuer, text):
+  """True if the narration names the non-bank issuer (ignoring Ltd / Company)."""
+  name = " ".join(re.sub(r"\b(LTD|LIMITED|COMPANY|CO)\b\.?", "", _text(issuer).upper()).split())
+  return len(name) >= 5 and name in " ".join(text.split())
+
+
+def _fits(f, when, amount):
+  """True if a payout of this FD matches the credit's date and amount (with or without TDS)."""
+  return any(abs((due - pd.Timestamp(when)).days) <= 5 and .885 * exp <= amount <= 1.005 * exp
+             for due, exp in schedule(f))
+
+
+def match_fd(desc, bank, account, when, fds, amount=0):
   """(FD_Number, "") when exactly one FD fits the narration, else ("", reason)."""
   text = desc.upper()
   mine = fds[fds["Bank"] == bank]
-  full = {_key(n) for n in re.findall(r"[A-Z]*\d{4,}", text)}
-  hit = mine[mine["FD_Number"].map(_key).isin(full)]
-  if hit.empty:  # masked number such as XXX6603
+  full = {_digits(n) for n in re.findall(r"\d{4,}", text)}
+  hit = mine[mine["FD_Number"].map(_digits).isin(full)]
+  by_issuer = False
+  if hit.empty:  # masked number such as XXX6603, else the issuer's name (no FD number given)
     tails = re.findall(r"X{2,}(\d{3,6})", text)
-    if not tails:
-      return "", "No matching FD number in narration"
-    hit = mine[mine["FD_Number"].map(_key).str.endswith(tuple(tails))]
+    if tails:
+      hit = mine[mine["FD_Number"].map(_key).str.endswith(tuple(tails))]
+    elif "Issuer" in mine:
+      hit = mine[mine["Issuer"].map(lambda x: _named(x, text)).astype(bool)]
+      by_issuer = not hit.empty
+    if hit.empty and not tails:
+      return "", "No matching FD number or issuer in narration"
+    if by_issuer and len(hit) > 1:  # several FDs with this issuer: use the amount due
+      fits = [i for i, f in hit.iterrows() if _fits(f, when, amount)]
+      if fits:
+        hit = hit.loc[fits]
     if len(hit) > 1:  # narrow by credit account, then by the FD's period
       for keep in (hit["Account_Number"].str[-4:] == account[-4:],
                    (hit["Start_Date"] <= when) & (hit["Status"] == "Active")):
@@ -354,7 +386,7 @@ def map_ledger(fds, ledger):
   rows = []
   for r in led.to_dict("records"):
     number, why = match_fd(r["Description"], r["Bank_Account"], r["Account_Number"],
-                           r["Date"], fds)
+                           r["Date"], fds, r["Amount"])
     amt = {}
     for label, tag in (("Int_in_narration", "INT"), ("TDS", "TAX")):
       m = re.search(tag + r":\s*(\d[\d,]*(?:\.\d+)?)", r["Description"], re.I)
@@ -488,7 +520,7 @@ def page_fd():
     res = st.session_state.get("recon")
     if res is not None:
       show_all = st.toggle("Show matched rows too")
-      view = res if show_all else res[~res["Status"].isin(["OK", "Not due yet"])]
+      view = res if show_all else res[~res["Status"].isin(["OK", "OK (after TDS)", "Not due yet"])]
       if view.empty:
         st.success("No discrepancies.")
       else:
