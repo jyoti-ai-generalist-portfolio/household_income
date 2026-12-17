@@ -496,10 +496,6 @@ def page_ledger():
 
 def page_summary():
   st.header("Monthly income statement")
-  try:
-    fd.maturing_panel()
-  except Exception as exc:
-    st.warning(f"FD summary unavailable: {exc}")
   ledger = load_ledger()
   if ledger.empty:
     st.info("The ledger is empty. Import some statements first.")

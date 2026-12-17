@@ -1,19 +1,25 @@
 """Fixed deposits: FD tab in the Google Sheet, interest calendar, reconciliation."""
+import json
 import re
 from datetime import date
 
 import pandas as pd
 import streamlit as st
+from st_aggrid import AgGrid
 
 import consolidator as cs
 
 COLS = ["FD_Number", "Bank", "Account_Number", "Principal", "Rate", "Start_Date",
         "Maturity_Date", "Payout_Mode", "Payout_Basis", "Status", "Renewed_From", "Notes",
-        "Owner_1", "Owner_2", "Owner_3"]
+        "Owner_1", "Owner_2", "Owner_3", "Issuer", "Closed_Date", "Past_Terms"]
+TERM_COLS = ["Bank", "Account_Number", "Principal", "Rate", "Start_Date", "Maturity_Date",
+             "Payout_Mode", "Payout_Basis"]
 OWNER_COLS = ["Owner_1", "Owner_2", "Owner_3"]
 MODES = ["Monthly", "Quarterly", "Annual", "Cumulative"]
 BASES = ["From start date", "Calendar quarter"]
-STATUSES = ["Active", "Renewed", "Closed"]
+CLOSED = "Closed/Matured"
+STATUSES = ["Active", CLOSED]
+NON_BANK_HINTS = ("home finance", "post office", "postal", "finance ltd")
 _sheet = _ledger = _inr = None
 
 
@@ -41,6 +47,57 @@ def _text(v):
   if isinstance(v, float) and v.is_integer():
     v = int(v)
   return str(v).strip()
+
+
+def _status(v):
+  """Closed only if it says Closed or Matured; blank or anything else is Active."""
+  words = set(re.findall(r"[a-z]+", _text(v).lower()))
+  return CLOSED if words and words <= {"closed", "matured"} else "Active"
+
+
+def _key(number):
+  """Unique key: FD / receipt number, ignoring spaces, case and leading zeros."""
+  return re.sub(r"\s", "", _text(number)).upper().lstrip("0")
+
+
+def _basis(f):
+  """Bank FDs of SBI and SACO pay at calendar quarter end; all others from start date."""
+  banks = cs.load_config().get("fd", {}).get("quarter_end_banks", ["SACO", "SBI"])
+  return BASES[1] if not _text(f.get("Issuer")) and f["Bank"] in banks else BASES[0]
+
+
+def _terms(f):
+  """Earlier terms of a renewed FD (same number), oldest first."""
+  return json.loads(_text(f.get("Past_Terms")) or "[]")
+
+
+def roll(old, new):
+  """A new term starting on/after the old maturity is a renewal: keep the old term."""
+  terms = _terms(old)
+  if _text(old.get("Maturity_Date")) and _text(new["Start_Date"]) >= _text(old["Maturity_Date"]):
+    reinvested = old["Payout_Mode"] == "Cumulative" and new["Principal"] > old["Principal"]
+    terms.append({**{c: old[c] for c in TERM_COLS}, "Reinvested": bool(reinvested)})
+  return {**new, "Past_Terms": json.dumps(terms, default=float) if terms else ""}
+
+
+def _fold_archived(df):
+  """Turns old '123 (till date)' rows into past terms of FD 123."""
+  rows = df.to_dict("records")
+  current = {_key(r["FD_Number"]): r for r in rows if " (till " not in r["FD_Number"]}
+  keep = []
+  for r in sorted(rows, key=lambda r: str(r["Start_Date"])):
+    base = current.get(_key(r["FD_Number"].split(" (till ")[0]))
+    if " (till " in r["FD_Number"] and base:
+      base["Past_Terms"] = json.dumps(
+          _terms(base) + [{c: r[c] for c in TERM_COLS}], default=float)
+    else:
+      keep.append(r)
+  order = {r["FD_Number"]: i for i, r in enumerate(rows)}
+  return pd.DataFrame(sorted(keep, key=lambda r: order[r["FD_Number"]]), columns=COLS)
+
+
+def issuers():
+  return cs.load_config().get("fd", {}).get("issuers", [])
 
 
 def _num(v):
@@ -102,9 +159,13 @@ def clean(df):
     mode = next((x for x in MODES if x[0].lower() == t["Payout_Mode"][:1].lower()), "")
     if t["Payout_Mode"].lower().startswith(("y", "reinv")):
       mode = "Annual" if t["Payout_Mode"][0].lower() == "y" else "Cumulative"
+    if not t["Issuer"] and any(h in t["Bank"].lower() for h in NON_BANK_HINTS):
+      t["Issuer"], t["Bank"] = t["Bank"], ""  # non-bank FD: linked bank still needed
     bank = _bank(t["Bank"])
+    status, closed = _status(t["Status"]), _date(r.get("Closed_Date"))
+    closed = closed.strftime("%Y-%m-%d") if status == CLOSED and pd.notna(closed) else ""
     bad = [name for name, ok in [
-        ("FD number", t["FD_Number"]), ("bank", bank in banks),
+        ("FD number", t["FD_Number"]), ("linked bank (where interest is credited)", bank in banks),
         ("account number", len(re.sub(r"\D", "", t["Account_Number"])) >= 4),
         ("principal", pd.notna(p) and p > 0), ("rate", pd.notna(rate) and 0 < rate < 25),
         ("dates", pd.notna(s) and pd.notna(m) and m > s), ("payout mode", mode)] if not ok]
@@ -112,15 +173,17 @@ def clean(df):
     if unknown or len(names) > 3:
       bad.append(f"owners ({', '.join(unknown) or 'more than 3'})")
     t.update(zip(OWNER_COLS, (names + ["", "", ""])[:3]))
-    if (bank, t["FD_Number"]) in seen:
+    if closed and pd.notna(s) and pd.Timestamp(closed) <= s:
+      bad.append("closed date")
+    if _key(t["FD_Number"]) in seen:
       bad.append("duplicate FD number")
-    seen.add((bank, t["FD_Number"]))
+    seen.add(_key(t["FD_Number"]))
     if bad:
       errors.append(f"Row {n} ({t['FD_Number'] or 'no FD#'}): check {', '.join(bad)}")
       continue
     t.update(Bank=bank, Principal=float(p), Rate=float(rate), Payout_Mode=mode,
              Start_Date=s.strftime("%Y-%m-%d"), Maturity_Date=m.strftime("%Y-%m-%d"),
-             Payout_Basis=t["Payout_Basis"] or BASES[0], Status=t["Status"] or "Active")
+             Payout_Basis=_basis({**t, "Bank": bank}), Status=status, Closed_Date=closed)
     rows.append(t)
   return pd.DataFrame(rows, columns=COLS), errors
 
@@ -137,18 +200,26 @@ def load_fds() -> pd.DataFrame:
   df = df.reindex(columns=COLS, fill_value="")
   for c in ("Principal", "Rate"):
     df[c] = pd.to_numeric(df[c], errors="coerce")
-  return df[df["FD_Number"].astype(str) != ""].reset_index(drop=True)
+  for c in ("FD_Number", "Account_Number", "Issuer", "Closed_Date", "Notes", "Past_Terms"):
+    df[c] = df[c].map(_text)
+  df["Status"] = df["Status"].map(_status)
+  df["Rate"] = df["Rate"].round(4)
+  if len(df):
+    df["Payout_Basis"] = [_basis(r) for r in df.to_dict("records")]
+  return _fold_archived(df[df["FD_Number"] != ""]).reset_index(drop=True)
 
 
 def save(df):
   """Writes first, then clears leftover rows, so a failed write loses nothing."""
   ws = _ws()
+  if ws.col_count < len(COLS):
+    ws.resize(cols=len(COLS))
   values = [COLS] + df[COLS].fillna("").values.tolist()
   if len(values) > ws.row_count:
     ws.resize(rows=len(values) + 100)
   ws.update(range_name="A1", values=values, value_input_option="RAW")
   if ws.row_count > len(values):
-    ws.batch_clear([f"A{len(values) + 1}:O{ws.row_count}"])
+    ws.batch_clear([f"A{len(values) + 1}:{chr(64 + len(COLS))}{ws.row_count}"])
   load_fds.clear()
 
 
@@ -157,10 +228,13 @@ def schedule(f):
   """[(due_date, gross_interest)] for one FD."""
   s, m = pd.Timestamp(f["Start_Date"]), pd.Timestamp(f["Maturity_Date"])
   p, r = float(f["Principal"]), float(f["Rate"]) / 100
+  closed = _text(f.get("Closed_Date"))
+  if closed:
+    m = min(m, pd.Timestamp(closed))
   if f["Payout_Mode"] == "Cumulative":  # quarterly compounding, paid at maturity
     return [(m, p * ((1 + r / 4) ** (4 * (m - s).days / 365) - 1))]
   step = {"Monthly": 1, "Quarterly": 3, "Annual": 12}[f["Payout_Mode"]]
-  if f["Payout_Basis"] == "Calendar quarter":  # month / quarter / FY ends
+  if _basis(f) == BASES[1]:  # month / quarter / FY ends
     ends = [d for d in pd.date_range(s, m, freq="ME")
             if s < d < m and (d.month - 3) % step == 0]
   else:
@@ -178,21 +252,40 @@ def schedule(f):
 def payouts(fds, first, last):
   rows = []
   for f in _with_owners(fds).to_dict("records"):
-    for due, amt in schedule(f):
+    past = [{**f, **t, "Closed_Date": ""} for t in _terms(f) if not t.get("Reinvested")]
+    for f, due, amt in [(x, *d) for x in past + [f] for d in schedule(x)]:
       if first <= due <= last:
         rows.append({"Month": due.strftime("%Y-%m"), "Due": due, "Bank": f["Bank"],
                      "Account": re.sub(r"\D", "", str(f["Account_Number"]))[-4:],
-                     "FD_Number": f["FD_Number"], "Mode": f["Payout_Mode"],
+                     "FD_Number": f["FD_Number"], "Issuer": f["Issuer"] or f["Bank"], "Mode": f["Payout_Mode"],
                      "Principal": f["Principal"], "Expected": round(amt, 2),
                      "Owners": f["Owners"], "Notes": f["Notes"]})
   return pd.DataFrame(rows, columns=["Month", "Due", "Bank", "Account", "FD_Number",
-                                     "Mode", "Principal", "Expected", "Owners", "Notes"])
+                                     "Issuer", "Mode", "Principal", "Expected", "Owners", "Notes"])
+
+
+def _shift_early(led, dues, days=2):
+  """A credit up to 2 days before a due date in the next month counts for that month."""
+  by_acct = {}
+  for x in dues.itertuples():
+    by_acct.setdefault((x.Bank, x.Account), []).append(x.Due)
+  led = led.copy()
+  hit = led["Sub_Category"].isin(["FD Interest", "FD Principal / Maturity"])
+  for i, r in led[hit].iterrows():
+    d, due = pd.Timestamp(r["Date"]), by_acct.get((r["Bank"], r["Account"]), [])
+    if any(x.month == d.month and abs((x - d).days) <= days for x in due):
+      continue  # belongs to a payout due in its own month
+    later = [x for x in due if 0 < (x - d).days <= days]
+    if later:
+      led.at[i, "Month"] = min(later).strftime("%Y-%m")
+  return led
 
 
 def reconcile(fds, ledger, first, last, tol):
   exp = payouts(fds, first, last)
   led = ledger.assign(Month=ledger["Date"].str[:7], Bank=ledger["Bank_Account"],
                       Account=ledger["Account_Number"].str.replace(r"\D", "", regex=True).str[-4:])
+  led = _shift_early(led, payouts(fds, first - pd.Timedelta(days=5), last + pd.Timedelta(days=5)))
   led = led[led["Month"].between(first.strftime("%Y-%m"), last.strftime("%Y-%m"))]
   got = led[led["Sub_Category"] == "FD Interest"][["Month", "Bank", "Account", "Amount"]]
   # Cumulative FDs arrive as one maturity credit: interest = credit - principal
@@ -232,9 +325,79 @@ def reconcile(fds, ledger, first, last, tol):
   return out.sort_values(keys)
 
 
+# ---------------- FD-wise ledger mapping ----------------
+def match_fd(desc, bank, account, when, fds):
+  """(FD_Number, "") when exactly one FD fits the narration, else ("", reason)."""
+  text = desc.upper()
+  mine = fds[fds["Bank"] == bank]
+  full = {_key(n) for n in re.findall(r"[A-Z]*\d{4,}", text)}
+  hit = mine[mine["FD_Number"].map(_key).isin(full)]
+  if hit.empty:  # masked number such as XXX6603
+    tails = re.findall(r"X{2,}(\d{3,6})", text)
+    if not tails:
+      return "", "No matching FD number in narration"
+    hit = mine[mine["FD_Number"].map(_key).str.endswith(tuple(tails))]
+    if len(hit) > 1:  # narrow by credit account, then by the FD's period
+      for keep in (hit["Account_Number"].str[-4:] == account[-4:],
+                   (hit["Start_Date"] <= when) & (hit["Status"] == "Active")):
+        if keep.any():
+          hit = hit[keep]
+  if len(hit) == 1:
+    return hit["FD_Number"].iloc[0], ""
+  if hit.empty:
+    return "", "No FD in the register ends with these digits"
+  return "", "Could be any of " + ", ".join(hit["FD_Number"])
+
+
+def map_ledger(fds, ledger):
+  led = ledger[ledger["Sub_Category"].isin(["FD Interest", "FD Principal / Maturity"])]
+  rows = []
+  for r in led.to_dict("records"):
+    number, why = match_fd(r["Description"], r["Bank_Account"], r["Account_Number"],
+                           r["Date"], fds)
+    amt = {}
+    for label, tag in (("Int_in_narration", "INT"), ("TDS", "TAX")):
+      m = re.search(tag + r":\s*(\d[\d,]*(?:\.\d+)?)", r["Description"], re.I)
+      amt[label] = float(m.group(1).replace(",", "")) if m else None
+    rows.append({"FD_Number": number, "Reason": why, "Date": r["Date"],
+                 "Bank": r["Bank_Account"], "Type": r["Sub_Category"],
+                 "Credited": r["Amount"], **amt, "Description": r["Description"]})
+  return pd.DataFrame(rows, columns=["FD_Number", "Reason", "Date", "Bank", "Type", "Credited",
+                                     "Int_in_narration", "TDS", "Description"])
+
+
+def entries_tab(fds, fy):
+  a, b = st.columns(2)
+  first = a.date_input("From date", fy, key="map_from")
+  last = b.date_input("To date", date.today(), key="map_to")
+  led = _ledger()
+  x = map_ledger(fds, led[led["Date"].between(str(first), str(last))])
+  if x.empty:
+    st.info("No FD credits in the ledger for this period.")
+    return
+  matched, rest = x[x["FD_Number"] != ""], x[x["FD_Number"] == ""]
+  st.caption(f"{len(matched)} of {len(x)} FD credits matched to an FD.")
+  show = ["Date", "Type", "Credited", "Int_in_narration", "TDS", "Description"]
+  if len(matched):
+    keys = ["Bank", "FD_Number"]
+    total = matched.assign(Interest=matched["Credited"].where(matched["Type"] == "FD Interest", 0))
+    total = total.groupby(keys, as_index=False).agg(
+        Entries=("Date", "count"), Interest_credited=("Interest", "sum"), Last_credit=("Date", "max"))
+    st.dataframe(total.assign(Interest_credited=total["Interest_credited"].map(_inr)),
+                 hide_index=True)
+    pick = st.selectbox("Ledger entries for FD", total.index, format_func=lambda i:
+                        f"{total.at[i, 'Bank']} {total.at[i, 'FD_Number']}")
+    one = matched[(matched["Bank"] == total.at[pick, "Bank"])
+                  & (matched["FD_Number"] == total.at[pick, "FD_Number"])]
+    st.dataframe(one.sort_values("Date")[show], hide_index=True)
+  if len(rest):
+    with st.expander(f"Unmatched entries ({len(rest)})"):
+      st.dataframe(rest.sort_values("Date")[["Bank", "Reason", *show]], hide_index=True)
+
+
 # ---------------- UI ----------------
 def maturing_panel():
-  """Dashboard: FDs maturing this month (and overdue ones), with renewal."""
+  """FD tab: FDs maturing this month (and overdue ones), with renewal."""
   fds = load_fds()
   end = pd.Timestamp(date.today()) + pd.offsets.MonthEnd(0)
   due = fds[(fds["Status"] == "Active") & (pd.to_datetime(fds["Maturity_Date"]) <= end)]
@@ -245,7 +408,7 @@ def maturing_panel():
   summary = due.groupby("Bank", as_index=False).agg(FDs=("FD_Number", "count"),
                                                      Principal=("Principal", "sum"))
   st.dataframe(summary.assign(Principal=summary["Principal"].map(_inr)), hide_index=True)
-  st.dataframe(_with_owners(due)[["Bank", "FD_Number", "Owners", "Maturity_Date", "Principal",
+  st.dataframe(_with_owners(due).assign(Rate=due["Rate"].map("{:.2f}".format))[["Bank", "Issuer", "FD_Number", "Owners", "Maturity_Date", "Principal",
                                   "Rate", "Payout_Mode", "Notes"]],
                hide_index=True)
   with st.expander("Renew or close an FD"):
@@ -257,7 +420,7 @@ def maturing_panel():
     if old["Payout_Mode"] == "Cumulative":
       principal = round(principal + schedule(old)[0][1], 2)
     k = f"r{i}_"
-    number = st.text_input("New FD number", key=k + "n")
+    st.caption(f"Renews under the same number, {old['FD_Number']}.")
     p = st.number_input("Principal", value=principal, key=k + "p")
     rate = st.number_input("Rate %", value=float(old["Rate"]), step=0.05, key=k + "r")
     s = st.date_input("Start date", value=start, key=k + "s")
@@ -269,23 +432,23 @@ def maturing_panel():
     notes = st.text_input("Notes", value=str(old["Notes"]), key=k + "t")
     c1, c2 = st.columns(2)
     if c1.button("Save renewal", type="primary"):
-      new = {**old.to_dict(), "FD_Number": number, "Principal": p, "Rate": rate,
-             "Start_Date": str(s), "Maturity_Date": str(m), "Payout_Mode": mode,
-             "Status": "Active", "Renewed_From": old["FD_Number"], "Notes": notes,
+      new = {**old.to_dict(), "Principal": p, "Rate": rate, "Start_Date": str(s),
+             "Maturity_Date": str(m), "Payout_Mode": mode, "Status": "Active",
+             "Closed_Date": "", "Notes": notes,
              **dict(zip(OWNER_COLS, (owners + ["", "", ""])[:3]))}
-      fresh = fds.copy()
-      fresh.at[i, "Status"] = "Renewed"
-      # A bank may keep the same FD number on renewal
-      if number.strip() == str(old["FD_Number"]):
-        fresh.at[i, "FD_Number"] = f"{number} (till {old['Maturity_Date']})"
-      good, errors = clean(pd.concat([fresh, pd.DataFrame([new])], ignore_index=True))
+      good, errors = clean(pd.DataFrame([new]))
+      if str(s) < old["Maturity_Date"]:
+        errors.append("Start date cannot be before the current maturity date")
       if errors:
         st.error("; ".join(errors))
       else:
-        save(good)
+        row = roll(old.to_dict(), good.iloc[0].to_dict())
+        save(pd.concat([fds.drop(index=i), pd.DataFrame([row], index=[i])]).sort_index())
+        st.session_state.pop("recon", None)
         st.rerun()
-    if c2.button("Close without renewal"):
-      fds.at[i, "Status"] = "Closed"
+    if c2.button("Credited back: mark Closed/Matured"):
+      fds.at[i, "Status"] = CLOSED
+      fds.at[i, "Closed_Date"] = old["Maturity_Date"]
       save(fds)
       st.rerun()
 
@@ -293,23 +456,27 @@ def maturing_panel():
 def page_fd():
   st.header("Fixed deposits")
   fds = load_fds()
-  cal, rec, edit, up = st.tabs(["Interest calendar", "Reconcile", "Edit FDs", "Upload Excel"])
+  cal, due, rec, ent, edit, up = st.tabs(["Interest calendar", "Maturing this month", "Reconcile",
+                                        "FD-wise entries", "Edit FDs", "Upload Excel"])
   today = date.today()
   fy = date(today.year - (today.month < 4), 4, 1)
   tol = cs.load_config().get("fd", {}).get("tolerance_pct", 10.5)
 
   with cal:
     first = pd.Timestamp(st.date_input("12 months starting", fy)).replace(day=1)
-    x = payouts(fds, first, first + pd.DateOffset(months=12, days=-1))
+    x = payouts(fds[fds["Status"] == "Active"], first, first + pd.DateOffset(months=12, days=-1))
     if x.empty:
       st.info("No interest expected in this period.")
     else:
       pv = x.pivot_table(index=["Bank", "Account"], columns="Month", values="Expected",
                          aggfunc="sum", fill_value=0, margins=True, margins_name="Total")
-      st.caption("Gross expected interest (before TDS), by credit account (last 4 digits).")
+      st.caption("Active FDs only. Gross expected interest (before TDS), by credit account (last 4 digits).")
       st.dataframe(pv.map(_inr))
       month = st.selectbox("FD-wise detail for", sorted(x["Month"].unique()))
       st.dataframe(x[x["Month"] == month].drop(columns=["Month", "Principal"]), hide_index=True)
+
+  with due:
+    maturing_panel()
 
   with rec:
     c1, c2 = st.columns(2)
@@ -329,31 +496,150 @@ def page_fd():
         st.dataframe(view.assign(**money).drop(columns="Due"), hide_index=True)
         st.download_button("Download CSV", view.to_csv(index=False), "fd_reconciliation.csv")
 
+  with ent:
+    entries_tab(fds, fy)
+
   with edit:
-    st.caption("Add rows at the bottom, edit any cell, or delete rows, then save.")
-    src = fds.assign(**{c: pd.to_datetime(fds[c], errors="coerce").dt.date
-                        for c in ("Start_Date", "Maturity_Date")})
-    cc = st.column_config
-    edited = st.data_editor(src, num_rows="dynamic", hide_index=True, key="fd_edit",
-                            column_config={
-        **{c: cc.SelectboxColumn(options=owner_names()) for c in OWNER_COLS},
-        "Bank": cc.SelectboxColumn(options=list(cs.load_config()["bank_mappings"])),
-        "Start_Date": cc.DateColumn(format="DD/MM/YYYY"),
-        "Maturity_Date": cc.DateColumn(format="DD/MM/YYYY"),
-        "Payout_Mode": cc.SelectboxColumn(options=MODES),
-        "Payout_Basis": cc.SelectboxColumn(options=BASES),
-        "Status": cc.SelectboxColumn(options=STATUSES)})
-    if st.button("Save FD register"):
-      good, errors = clean(edited)
-      if errors:
-        st.error("Nothing saved. " + "; ".join(errors))
-      else:
-        save(good)
-        st.session_state.pop("recon", None)
-        st.rerun()
+    register_tab(fds)
 
   with up:
     upload_tab(fds)
+
+
+def _day(v):
+  d = _date(v)
+  return None if pd.isna(d) else d.date()
+
+
+@st.dialog("Fixed deposit", width="large")
+def fd_dialog(number):
+  """Add (number is None) or edit one FD."""
+  load_fds.clear()
+  fds = load_fds()
+  hit = fds.index[fds["FD_Number"] == number]
+  old = fds.loc[hit[0]].to_dict() if len(hit) else {}
+  get = lambda c, d="": old.get(c) if _text(old.get(c)) else d
+  banks = list(cs.load_config()["bank_mappings"])
+  pick = lambda label, opts, v: st.selectbox(label, opts, opts.index(v) if v in opts else 0)
+  t = {}
+  a, b = st.columns(2)
+  with a:
+    t["FD_Number"] = st.text_input("FD / receipt number", get("FD_Number"))
+    t["Issuer"] = st.text_input(
+        "Non-bank issuer (blank for a bank FD)", get("Issuer"),
+        help="e.g. " + ", ".join(issuers()))
+    t["Bank"] = pick("Bank (linked bank where interest is credited)", banks, get("Bank"))
+    t["Account_Number"] = st.text_input("Linked account number", get("Account_Number"))
+    t["Principal"] = st.number_input("Principal", 0.0, value=float(get("Principal", 0)))
+    t["Rate"] = st.number_input("Rate %", 0.0, 25.0, float(get("Rate", 0)), 0.05)
+    st.caption("To renew, enter the new dates, principal and rate. The number stays.")
+  with b:
+    t["Start_Date"] = st.date_input("Start date", _day(get("Start_Date")),
+                                    min_value=date(2000, 1, 1), max_value=date(2060, 12, 31),
+                                    format="DD/MM/YYYY")
+    t["Maturity_Date"] = st.date_input("Maturity date", _day(get("Maturity_Date")),
+                                       min_value=date(2000, 1, 1), max_value=date(2060, 12, 31),
+                                       format="DD/MM/YYYY")
+    t["Payout_Mode"] = pick("Payout mode", MODES, get("Payout_Mode"))
+    st.caption("Payout basis is set automatically: quarter end for SBI and SACO bank FDs.")
+    t["Status"] = pick("Status", STATUSES, get("Status"))
+    t["Closed_Date"] = st.date_input(
+        "Closed / credited back on (only if closed)", _day(get("Closed_Date")),
+        min_value=date(2000, 1, 1), max_value=date(2060, 12, 31), format="DD/MM/YYYY")
+    owners = st.multiselect("Owners (first is primary)", owner_names(),
+                            [old[c] for c in OWNER_COLS if old.get(c) in owner_names()],
+                            max_selections=3)
+    t["Notes"] = st.text_input("Notes", get("Notes"))
+  t.update(zip(OWNER_COLS, (owners + ["", "", ""])[:3]))
+  others = fds.drop(index=hit[:1])
+  if st.button("Save", type="primary"):
+    good, errors = clean(pd.DataFrame([t]))
+    if _key(t["FD_Number"]) in set(others["FD_Number"].map(_key)):
+      errors.append("That FD / receipt number already exists")
+    if errors or good.empty:
+      st.error("; ".join(errors) or "Enter the FD number.")
+    else:
+      row = {**good.iloc[0].to_dict(), "Renewed_From": _text(old.get("Renewed_From"))}
+      row = roll(old, row) if old else row
+      at = hit[0] if old else len(fds)
+      save(pd.concat([others, pd.DataFrame([row], index=[at])]).sort_index())
+      st.session_state.pop("recon", None)
+      st.rerun()
+  if old and st.checkbox("This entry was a mistake") and st.button("Delete permanently"):
+    save(others)
+    st.session_state.pop("recon", None)
+    st.rerun()
+
+
+@st.dialog("Delete FD?")
+def delete_dialog(number):
+  load_fds.clear()
+  fds = load_fds()
+  st.warning(f"This will permanently delete FD {number}, including its earlier terms. "
+             "For an FD that has really closed, set its status to Closed/Matured instead.")
+  a, b = st.columns(2)
+  if a.button("Yes, delete this FD", type="primary"):
+    save(fds[fds["FD_Number"] != number])
+    st.session_state.pop("recon", None)
+    st.session_state["fd_grid_n"] = st.session_state.get("fd_grid_n", 0) + 1
+    st.rerun()
+  if b.button("Cancel"):
+    st.rerun()
+
+
+def register_tab(fds):
+  c1, c3, c2 = st.columns([1, 1.3, 2.7])
+  add = c1.button("Add new FD", type="primary")
+  delete = c3.button("Delete selected FD")
+  show_closed = c2.toggle("Show Closed/Matured FDs")
+  view = fds if show_closed else fds[fds["Status"] == "Active"]
+  st.caption("Double-click a row to edit it. Tick a row to delete it.")
+  n = st.session_state.setdefault("fd_grid_n", 0)
+  number, selected = None, None
+  if view.empty:
+    st.info("No FDs to show.")
+  else:
+    data = _with_owners(view).assign(Rate=view["Rate"].map("{:.2f}".format))
+    # (field, header, width); widths are kept tight to avoid sideways scrolling
+    spec = [("FD_Number", "FD number", 135), ("Bank", "Bank", 70), ("Issuer", "Issuer", 100),
+            ("Account_Number", "Account", 135), ("Principal", "Principal", 90),
+            ("Rate", "Rate %", 70), ("Start_Date", "Start", 95),
+            ("Maturity_Date", "Maturity", 95), ("Payout_Mode", "Payout", 90),
+            ("Owners", "Owners", 160), ("Notes", "Notes", 120)]
+    if not data["Issuer"].any():
+      spec = [x for x in spec if x[0] != "Issuer"]
+    if show_closed:
+      spec = [("Status", "Status", 110), *spec, ("Closed_Date", "Closed on", 95)]
+    cols = [x[0] for x in spec]
+    grid = AgGrid(
+        data[cols], key=f"fd_grid_{n}", update_on=["selectionChanged", "rowDoubleClicked"],
+        height=450,
+        gridOptions={
+            "columnDefs": [{"field": f, "headerName": h, "width": w, "tooltipField": f}
+                           for f, h, w in spec],
+            "defaultColDef": {"sortable": True, "filter": True, "resizable": True},
+            "rowSelection": {"mode": "singleRow", "enableClickSelection": True}},
+        custom_css={".ag-cell, .ag-header-cell": {"padding-left": "6px !important",
+                                                  "padding-right": "6px !important",
+                                                  "font-size": "12px"}})
+    rows = grid.selected_rows
+    if rows is not None and len(rows):
+      selected = pd.DataFrame(rows)["FD_Number"].iloc[0]
+    event = grid.event_data or {}
+    if event.get("type") == "rowDoubleClicked":
+      st.session_state["fd_open"] = event["data"]["FD_Number"]
+      st.session_state["fd_grid_n"] = n + 1  # fresh grid, so the popup opens once
+      st.rerun()
+  number = st.session_state.pop("fd_open", None)
+  if delete:
+    if selected is None:
+      st.warning("Tick the FD you want to delete first.")
+    else:
+      delete_dialog(selected)
+  elif number is not None:
+    fd_dialog(number)
+  elif add:
+    fd_dialog(None)
 
 
 def upload_tab(fds):
@@ -362,15 +648,16 @@ def upload_tab(fds):
     return
   header = st.number_input("Header row number", 1, 50, 1) - 1
   if f.name.lower().endswith(".csv"):
-    raw = pd.read_csv(f, header=header)
+    raw = pd.read_csv(f, header=header, dtype=str)
   else:
     book = pd.ExcelFile(f, engine="calamine")
     raw = book.parse(st.selectbox("Sheet", book.sheet_names), header=header)
   raw.columns = [str(c).strip() for c in raw.columns]
-  hints = {"FD_Number": "fd|deposit no", "Bank": "bank", "Account_Number": "a/?c|account",
+  hints = {"FD_Number": "receipt|deposit no|fd", "Bank": "bank",
+           "Issuer": "issuer|institution|company", "Account_Number": "a/?c|account",
            "Principal": "principal|amount", "Rate": "rate|roi|%", "Start_Date": "start|open|from",
            "Maturity_Date": "matur|due", "Payout_Mode": "mode|payout|frequency|interest pay",
-           "Notes": "note|remark",
+           "Notes": "note|remark", "Status": "status", "Closed_Date": "clos",
            "Owner_1": "holder|owner", "Owner_2": "(holder|owner).*2|second|joint",
            "Owner_3": "(holder|owner).*3|third"}
   options = ["(none)"] + list(raw.columns)
@@ -384,14 +671,30 @@ def upload_tab(fds):
   for e in errors[:20]:
     st.error(e)
   st.dataframe(good, hide_index=True)
-  st.caption(f"{len(good)} valid, {len(errors)} with problems. Matching FD numbers are updated.")
+  # an older list must not overwrite a renewed FD with an earlier term
+  past = {(_key(r["FD_Number"]), t["Start_Date"])
+          for r in fds.to_dict("records") for t in _terms(r)}
+  if len(good):
+    good = good[[(_key(r.FD_Number), r.Start_Date) not in past for r in good.itertuples()]]
+  known = set(fds["FD_Number"].map(_key))
+  updates = sum(_key(x) in known for x in good["FD_Number"])
+  st.caption(f"{len(good) - updates} new, {updates} already in the register (updated, not "
+             f"duplicated), {len(errors)} with problems.")
   if st.button(f"Import {len(good)} FD(s)", type="primary", disabled=good.empty):
-    merged = {(r["Bank"], str(r["FD_Number"])): r for r in fds.to_dict("records")}
-    cols = set(mapping)
+    merged = fds.to_dict("records")
+    pos = {_key(r["FD_Number"]): i for i, r in enumerate(merged)}
+    cols = set(mapping) - {"FD_Number"}
     if cols & set(OWNER_COLS):
       cols |= set(OWNER_COLS)
     for r in good.to_dict("records"):
-      key = (r["Bank"], r["FD_Number"])
-      merged[key] = {**merged.get(key, r), **{c: r[c] for c in cols}}
-    save(pd.DataFrame(list(merged.values()), columns=COLS))
+      i = pos.get(_key(r["FD_Number"]))
+      if i is None:
+        merged.append(r)
+      else:  # only mapped columns change; Status only if mapped
+        # a blank closed date in the file never erases one already in the register
+        merged[i] = roll(merged[i], {**merged[i], **{
+            c: r[c] for c in cols if c != "Closed_Date" or r[c]}})
+        if merged[i]["Status"] == "Active":
+          merged[i]["Closed_Date"] = ""
+    save(pd.DataFrame(merged, columns=COLS))
     st.success("Imported.")

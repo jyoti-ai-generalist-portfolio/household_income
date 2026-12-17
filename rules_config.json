@@ -8,6 +8,7 @@
   },
   "fd": {
     "tolerance_pct": 10.5,
+    "issuers": ["ICICI Home Finance Ltd", "Post Office"],
     "owners": ["Jyoti Rishikesh", "Pushpa Parthasarathy", "Rishikesh Parthasarathi", "Jahnavi Rishikesh"],
     "bank_aliases": {"state bank": "SBI", "indian bank": "IB", "bank of india": "BOI", "tamilnad": "TMB"}
   },
@@ -93,11 +94,19 @@
       "date_format": "%d %b %Y",
       "account_col": "",
       "account_regex": ""
+    },
+    "POST OFFICE": {
+      "date_col": "Txn Date",
+      "desc_col": "Description",
+      "credit_col": "Credit",
+      "date_format": "%d %b %Y",
+      "account_col": "",
+      "account_regex": ""
     }
   },
   "categorization_rules": [
     {
-      "pattern": "(?i)(fd\\s*int|td\\s*int|term\\s*deposit\\s*int|fixed\\s*deposit\\s*int|^fd\\b|int\\s+trf\\s+frm|int\\s+on\\s+fd|^iofor|int:[0-9]+|monthly\\s+interest\\s+credit)",
+      "pattern": "(?i)(fd\\s*int|td\\s*int|term\\s*deposit\\s*int|fixed\\s*deposit\\s*int|^fd\\b|int\\s+trf\\s+frm|int\\s+on\\s+fd|^iofor|int:[0-9]+|monthly\\s+interest\\s+credit|icici\\s*home\\s*finance)",
       "exclude_pattern": "(?i)(closure|proceeds|auto\\s*redeem)",
       "category": "Interest Income",
       "sub_category": "FD Interest"
@@ -138,7 +147,7 @@
       "sub_category": "Share Sale"
     },
     {
-      "pattern": "(?i)(ach-cr|ach/.*div|\\bach/[^/]+/[a-z0-9]+|dividend|ecs-cr.*div|\\bdiv(?=\\d|\\b)|idcw|icici\\s*home\\s*finance|nexus\\s+\\w+\\s+trust)",
+      "pattern": "(?i)(ach-cr|ach/.*div|\\bach/[^/]+/[a-z0-9]+|dividend|ecs-cr.*div|\\bdiv(?=\\d|\\b)|idcw|nexus\\s+\\w+\\s+trust)",
       "category": "Investment & Capital",
       "sub_category": "Dividend"
     },

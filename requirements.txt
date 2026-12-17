@@ -8,3 +8,4 @@ pdfplumber
 python-calamine
 google-auth
 xlrd
+streamlit-aggrid
