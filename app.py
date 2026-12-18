@@ -122,6 +122,22 @@ def update_categories(changes: dict) -> int:
     ws.batch_update(updates[i:i + 400], value_input_option="RAW")
   return len(updates) // 2
 
+def update_ledger_row(txn_hash: str, values: dict) -> bool:
+  """Updates the given columns of the one row with this Txn_Hash (read fresh, so row
+  numbers are never stale). Txn_Hash itself is never changed."""
+  ws = _ledger_ws()
+  data = _read_values(ws)
+  header = [str(h) for h in data[0]]
+  h_i = header.index("Txn_Hash")
+  r = next((i for i, row in enumerate(data[1:], start=2)
+            if len(row) > h_i and str(row[h_i]) == txn_hash), None)
+  if r is None:
+    return False
+  updates = [{"range": rowcol_to_a1(r, header.index(c) + 1), "values": [[v]]}
+             for c, v in values.items() if c in header and c != "Txn_Hash"]
+  ws.batch_update(updates, value_input_option="RAW")
+  return True
+
 
 def sheet_summary_df(ledger: pd.DataFrame, year: str) -> pd.DataFrame:
   """Same layout the old multi-year tab used, limited to one year."""
@@ -348,6 +364,59 @@ def details_dialog(target, year, include_non_income):
       st.session_state["flash"] = f"Updated {n} transaction(s)."
       st.rerun()
 
+@st.dialog("Edit ledger entry", width="large")
+def ledger_entry_dialog(txn_hash):
+  load_ledger.clear()
+  led = load_ledger()
+  hit = led[led["Txn_Hash"] == txn_hash]
+  if hit.empty:
+    st.error("This entry no longer exists. Use 'Refresh from Google Sheets' and try again.")
+    return
+  row = hit.iloc[0]
+  k = f"le_{txn_hash}_"
+  banks = sorted(set(led["Bank_Account"]) | set(cs.load_config()["bank_mappings"])
+                 | {row["Bank_Account"]})
+  labels = [pair_label(c, s_) for c, s_ in known_pairs()]
+  cur = pair_label(row["Category"], row["Sub_Category"])
+  if cur not in labels:
+    labels.append(cur)
+  when = pd.to_datetime(row["Date"], errors="coerce")
+
+  a, b = st.columns(2)
+  with a:
+    new_date = st.date_input("Date", when.date() if pd.notna(when) else date.today(),
+                             min_value=date(2000, 1, 1), max_value=date(2100, 12, 31),
+                             format="DD/MM/YYYY", key=k + "d")
+    bank = st.selectbox("Bank_Account", banks, banks.index(row["Bank_Account"]), key=k + "b")
+    acct = st.text_input("Account_Number", row["Account_Number"], key=k + "a")
+    amount = st.number_input("Amount", min_value=0.0, value=float(row["Amount"]),
+                             step=0.01, format="%.2f", key=k + "m")
+  with b:
+    cls = st.selectbox("Category > Sub_Category", labels, labels.index(cur), key=k + "c")
+    src = st.text_input("Source_File", row["Source_File"], key=k + "s")
+    st.text_input("Txn_Hash (fixed, identifies the row)", row["Txn_Hash"],
+                  disabled=True, key=k + "h")
+  desc = st.text_area("Description", row["Description"], key=k + "t")
+
+  if st.button("Save changes", type="primary", key=k + "save"):
+    cat, sub = split_label(cls)
+    new = {"Year_Month": new_date.strftime("%Y-%m"), "Date": new_date.strftime("%Y-%m-%d"),
+           "Bank_Account": bank, "Account_Number": acct.strip(), "Category": cat,
+           "Sub_Category": sub, "Description": desc.strip(), "Amount": float(amount),
+           "Source_File": src.strip()}
+    changed = {c: v for c, v in new.items()
+               if (round(v, 2) != round(float(row[c]), 2) if c == "Amount"
+                   else str(v) != str(row[c]))}
+    if not changed:
+      st.info("Nothing changed.")
+    elif not new["Description"] or new["Amount"] <= 0:
+      st.error("Description cannot be empty and Amount must be above zero.")
+    elif update_ledger_row(txn_hash, changed):
+      after_ledger_change()
+      st.session_state["flash"] = f"Updated the entry ({', '.join(changed)})."
+      st.rerun()
+    else:
+      st.error("Could not find this row in the sheet. Refresh and try again.")
 
 # --------------------------------------------------------------------------
 # Pages
@@ -467,9 +536,20 @@ def page_ledger():
   cats = c2.multiselect("Category", sorted(ledger["Category"].unique()))
   subs = c3.multiselect("Sub_Category", sorted(ledger["Sub_Category"].unique()))
   banks = c4.multiselect("Bank", sorted(ledger["Bank_Account"].unique()))
-  text = st.text_input("Search description")
 
-  d = ledger
+  dts = pd.to_datetime(ledger["Date"], errors="coerce").dropna()
+  lo, hi = (dts.min().date(), dts.max().date()) if len(dts) else (date.today(), date.today())
+  e1, e2, e3 = st.columns([1, 1, 2])
+  limits = dict(min_value=date(2000, 1, 1), max_value=date(2100, 12, 31),
+                format="DD/MM/YYYY")
+  d_from = e1.date_input("From date", lo, **limits)
+  d_to = e2.date_input("To date", hi, **limits)
+  text = e3.text_input("Search description")
+  if d_from > d_to:
+    st.warning("'From date' is after 'To date'.")
+    return
+
+  d = ledger[(ledger["Date"] >= str(d_from)) & (ledger["Date"] <= str(d_to))]
   if year != "All":
     d = d[d["Year"] == year]
   if cats:
@@ -482,16 +562,37 @@ def page_ledger():
     d = d[d["Description"].str.contains(text, case=False, regex=False)]
   d = d.sort_values(["Date", "Bank_Account"], ascending=[False, True]).reset_index(drop=True)
 
-  st.caption(f"{len(d)} row(s), total Rs. {inr(d['Amount'].sum())}. "
-             "Save your edits before changing the filters.")
-  sig = f"{year}|{cats}|{subs}|{banks}|{text}|{len(ledger)}"
-  edited = txn_editor(d, key=f"ledger_{hash(sig)}")
-  changes = diff_changes(d, edited)
-  if st.button(f"Save {len(changes)} change(s)", type="primary", disabled=not changes):
-    n = update_categories(changes)
-    after_ledger_change()
-    st.session_state["flash"] = f"Updated {n} transaction(s)."
+  quick = st.toggle("Quick-edit categories in the table (instead of opening a popup)")
+  st.caption(f"{len(d)} row(s), total Rs. {inr(d['Amount'].sum())}.")
+
+  if quick:
+    st.caption("Save your edits before changing the filters.")
+    sig = f"{year}|{cats}|{subs}|{banks}|{text}|{d_from}|{d_to}|{len(ledger)}"
+    edited = txn_editor(d, key=f"ledger_{hash(sig)}")
+    changes = diff_changes(d, edited)
+    if st.button(f"Save {len(changes)} change(s)", type="primary", disabled=not changes):
+      n = update_categories(changes)
+      after_ledger_change()
+      st.session_state["flash"] = f"Updated {n} transaction(s)."
+      st.rerun()
+    return
+
+  st.caption("Click a row (checkbox on the left) to open it and edit every field.")
+  n = st.session_state.setdefault("ledger_tbl_n", 0)
+  cols = ["Date", "Bank_Account", "Account_Number", "Description", "Amount",
+          "Category", "Sub_Category"]
+  event = st.dataframe(
+      d[cols], hide_index=True, on_select="rerun", selection_mode="single-row",
+      key=f"ledger_tbl_{n}",
+      column_config={"Amount": st.column_config.NumberColumn("Amount", format="%.2f")})
+  rows = event.selection.rows if event and event.selection else []
+  if rows:
+    st.session_state["ledger_open"] = str(d.iloc[rows[0]]["Txn_Hash"])
+    st.session_state["ledger_tbl_n"] = n + 1  # new key clears the selection
     st.rerun()
+  pending = st.session_state.pop("ledger_open", None)
+  if pending:
+    ledger_entry_dialog(pending)
 
 
 def page_summary():

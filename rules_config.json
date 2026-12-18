@@ -10,7 +10,9 @@
     "tolerance_pct": 10.5,
     "issuers": ["ICICI Home Finance Ltd", "Post Office"],
     "owners": ["Jyoti Rishikesh", "Pushpa Parthasarathy", "Rishikesh Parthasarathi", "Jahnavi Rishikesh"],
-    "bank_aliases": {"state bank": "SBI", "indian bank": "IB", "bank of india": "BOI", "tamilnad": "TMB"}
+    "bank_aliases": {"state bank": "SBI", "indian bank": "IB", "bank of india": "BOI", "tamilnad": "TMB", "post office": "POSTOFFICE"},
+    "quarter_end_banks": ["SBI", "SACO"],
+    "flat_interest_banks": ["SACO"]
   },
   "bank_mappings": {
     "ICICI": {
@@ -95,11 +97,11 @@
       "account_col": "",
       "account_regex": ""
     },
-    "POST OFFICE": {
-      "date_col": "Txn Date",
+    "POSTOFFICE": {
+      "date_col": "Date",
       "desc_col": "Description",
       "credit_col": "Credit",
-      "date_format": "%d %b %Y",
+      "date_format": "%d/%m/%Y",
       "account_col": "",
       "account_regex": ""
     }

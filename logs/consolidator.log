@@ -95,3 +95,33 @@
 53  Please do not share your ATM, Debit/Credit Card number, PIN (Personal Identification number), OTP (One-Time Password), Username or Password with \nanyone via email, SMS, phone call, or any other medium. Bank never asks for such information.  Please do not share your ATM, Debit/Credit Card number, PIN (Personal Identification number), OTP (One-Time Password), Username or Password with \nanyone via email, SMS, phone call, or any other medium. Bank never asks for such information.  Please do not share your ATM, Debit/Credit Card number, PIN (Personal Identification number), OTP (One-Time Password), Username or Password with \nanyone via email, SMS, phone call, or any other medium. Bank never asks for such information.
 54                                                                                                                                        If your account is operated by a Power of Attorney holder, please review the transactions with extra care.                                                                                                                                        If your account is operated by a Power of Attorney holder, please review the transactions with extra care.                                                                                                                                        If your account is operated by a Power of Attorney holder, please review the transactions with extra care.
 2026-12-16 11:12:35 | INFO     | Creating missing worksheet tab: 'FD'
+2026-12-18 09:40:51 | WARNING  | Skipped 1 transaction row(s) with unparseable dates in 'PostOffice_Statement.xlsx' (POSTOFFICE). Sample:
+         Date Description Credit
+5  30/02/2026         MIS   1650
+2026-12-18 09:41:41 | WARNING  | Skipped 1 transaction row(s) with unparseable dates in 'PostOffice_Statement.xlsx' (POSTOFFICE). Sample:
+         Date      Description Credit
+5  30/02/2026  FD INTEREST MIS   1650
+2026-12-18 09:53:36 | WARNING  | Skipped 1 transaction row(s) with unparseable dates in 'PostOffice_Statement.xlsx' (POSTOFFICE). Sample:
+         Date      Description Credit
+5  30/02/2026  FD INTEREST MIS   1650
+2026-12-18 10:31:17 | WARNING  | Skipped 13 transaction row(s) with unparseable dates in 'HDFC_Acct_Statement_XXXXXXXX5371_18122026 (1).xls' (HDFC). Sample:
+                      Date             Narration Deposit Amt.
+311  STATEMENT SUMMARY  :-                   NaN          NaN
+312        Opening Balance                   NaN      Credits
+313              168347.35                   NaN   1892074.33
+316                    NaN                   NaN          140
+319          Generated On:  18-DEC-2026 15:59:20          NET
+2026-12-18 10:31:17 | WARNING  | Skipped 13 transaction row(s) with unparseable dates in 'HDFC_Acct_Statement_XXXXXXXX5371_18122026 (2).xls' (HDFC). Sample:
+                      Date             Narration Deposit Amt.
+333  STATEMENT SUMMARY  :-                   NaN          NaN
+334        Opening Balance                   NaN      Credits
+335               78939.92                   NaN   1008190.66
+338                    NaN                   NaN          158
+341          Generated On:  18-DEC-2026 15:59:51          NET
+2026-12-18 10:31:17 | WARNING  | Skipped 13 transaction row(s) with unparseable dates in 'HDFC_Acct_Statement_XXXXXXXX5371_18122026.xls' (HDFC). Sample:
+                      Date             Narration Deposit Amt.
+126  STATEMENT SUMMARY  :-                   NaN          NaN
+127        Opening Balance                   NaN      Credits
+128               39060.19                   NaN   3411431.95
+131                    NaN                   NaN           44
+134          Generated On:  18-DEC-2026 15:58:48          NET

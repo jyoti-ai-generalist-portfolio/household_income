@@ -60,10 +60,24 @@ def _key(number):
   return re.sub(r"\s", "", _text(number)).upper().lstrip("0")
 
 
-def _basis(f):
-  """Bank FDs of SBI and SACO pay at calendar quarter end; all others from start date."""
+def _default_basis(bank, issuer=""):
+  """Default only: bank FDs of banks in quarter_end_banks start as calendar quarter."""
   banks = cs.load_config().get("fd", {}).get("quarter_end_banks", ["SACO", "SBI"])
-  return BASES[1] if not _text(f.get("Issuer")) and f["Bank"] in banks else BASES[0]
+  return BASES[1] if not _text(issuer) and bank in banks else BASES[0]
+
+
+def _parse_basis(v):
+  t = _text(v).lower()
+  if re.search(r"quarter|calendar|q/e", t):
+    return BASES[1]
+  if "start" in t:
+    return BASES[0]
+  return ""
+
+
+def _basis(f):
+  """The FD's own stored basis; falls back to the default only when blank/invalid."""
+  return _parse_basis(f.get("Payout_Basis")) or _default_basis(f.get("Bank"), f.get("Issuer"))
 
 
 def _terms(f):
@@ -160,7 +174,9 @@ def clean(df):
     if t["Payout_Mode"].lower().startswith(("y", "reinv")):
       mode = "Annual" if t["Payout_Mode"][0].lower() == "y" else "Cumulative"
     if not t["Issuer"] and any(h in t["Bank"].lower() for h in NON_BANK_HINTS):
-      t["Issuer"], t["Bank"] = t["Bank"], ""  # non-bank FD: linked bank still needed
+      t["Issuer"] = t["Bank"]  # non-bank FD: linked bank still needed
+      t["Bank"] = "POSTOFFICE" if re.search(r"post\s*office|postal", t["Issuer"], re.I) else ""
+     # non-bank FD: linked bank still needed
     bank = _bank(t["Bank"])
     status, closed = _status(t["Status"]), _date(r.get("Closed_Date"))
     closed = closed.strftime("%Y-%m-%d") if status == CLOSED and pd.notna(closed) else ""
@@ -206,6 +222,7 @@ def load_fds() -> pd.DataFrame:
   df["Rate"] = df["Rate"].round(4)
   if len(df):
     df["Payout_Basis"] = [_basis(r) for r in df.to_dict("records")]
+  df["Bank"] = df["Bank"].map(lambda b: _bank(b) if _text(b) else "")
   return _fold_archived(df[df["FD_Number"] != ""]).reset_index(drop=True)
 
 
@@ -224,6 +241,19 @@ def save(df):
 
 
 # ---------------- calculations ----------------
+def _flat(f):
+  """Banks whose full periods pay a flat principal x rate x months/12 (set in config)."""
+  banks = cs.load_config().get("fd", {}).get("flat_interest_banks", ["SACO"])
+  return not _text(f.get("Issuer")) and f.get("Bank") in banks
+
+
+def _on_boundary(s, step, calendar):
+  """True if the FD starts exactly at the beginning of a payout period."""
+  if not calendar:
+    return True
+  return (s.is_month_end and (s.month - 3) % step == 0) or (s.day == 1 and (s.month - 1) % step == 0)
+
+
 def schedule(f):
   """[(due_date, gross_interest)] for one FD."""
   s, m = pd.Timestamp(f["Start_Date"]), pd.Timestamp(f["Maturity_Date"])
@@ -234,7 +264,8 @@ def schedule(f):
   if f["Payout_Mode"] == "Cumulative":  # quarterly compounding, paid at maturity
     return [(m, p * ((1 + r / 4) ** (4 * (m - s).days / 365) - 1))]
   step = {"Monthly": 1, "Quarterly": 3, "Annual": 12}[f["Payout_Mode"]]
-  if _basis(f) == BASES[1]:  # month / quarter / FY ends
+  calendar = _basis(f) == BASES[1]
+  if calendar:  # month / quarter / FY ends
     ends = [d for d in pd.date_range(s, m, freq="ME")
             if s < d < m and (d.month - 3) % step == 0]
   else:
@@ -242,9 +273,13 @@ def schedule(f):
     while (d := s + pd.DateOffset(months=step * i)) < m:
       ends.append(d)
       i += 1
+  flat = _flat(f)
   out, prev = [], s
-  for d in ends + [m]:
-    out.append((d, p * r * (d - prev).days / 365))
+  for n, d in enumerate(ends + [m]):
+    amt = p * r * (d - prev).days / 365  # actual days: first / last part-periods
+    if flat and d in ends and (n > 0 or _on_boundary(s, step, calendar)):
+      amt = p * r * step / 12  # a full period: 5 lakh at 7% quarterly = 8,750
+    out.append((d, amt))
     prev = d
   return out
 
@@ -265,7 +300,8 @@ def payouts(fds, first, last):
 
 
 def _shift_early(led, dues, days=2):
-  """A credit up to 2 days before a due date in the next month counts for that month."""
+  """A credit within `days` of a due date counts for that due date's month: before it
+  (bank holidays) or after it (quarter-end interest credited on the 1st)."""
   by_acct = {}
   for x in dues.itertuples():
     by_acct.setdefault((x.Bank, x.Account), []).append(x.Due)
@@ -273,11 +309,12 @@ def _shift_early(led, dues, days=2):
   hit = led["Sub_Category"].isin(["FD Interest", "FD Principal / Maturity"])
   for i, r in led[hit].iterrows():
     d, due = pd.Timestamp(r["Date"]), by_acct.get((r["Bank"], r["Account"]), [])
-    if any(x.month == d.month and abs((x - d).days) <= days for x in due):
+    if any(x.strftime("%Y-%m") == d.strftime("%Y-%m") and abs((x - d).days) <= days
+           for x in due):
       continue  # belongs to a payout due in its own month
-    later = [x for x in due if 0 < (x - d).days <= days]
-    if later:
-      led.at[i, "Month"] = min(later).strftime("%Y-%m")
+    near = [x for x in due if abs((x - d).days) <= days]
+    if near:
+      led.at[i, "Month"] = min(near, key=lambda x: abs((x - d).days)).strftime("%Y-%m")
   return led
 
 
@@ -338,9 +375,9 @@ def _digits(number):
 
 
 def _named(issuer, text):
-  """True if the narration names the non-bank issuer (ignoring Ltd / Company)."""
+  """True if the narration names the non-bank issuer (ignoring Ltd / Company and spaces)."""
   name = " ".join(re.sub(r"\b(LTD|LIMITED|COMPANY|CO)\b\.?", "", _text(issuer).upper()).split())
-  return len(name) >= 5 and name in " ".join(text.split())
+  return len(name) >= 5 and name.replace(" ", "") in text.replace(" ", "")
 
 
 def _fits(f, when, amount):
@@ -353,8 +390,11 @@ def match_fd(desc, bank, account, when, fds, amount=0):
   """(FD_Number, "") when exactly one FD fits the narration, else ("", reason)."""
   text = desc.upper()
   mine = fds[fds["Bank"] == bank]
-  full = {_digits(n) for n in re.findall(r"\d{4,}", text)}
+  full = {_digits(n) for n in re.findall(r"\d{4,}", text)} - {""}
   hit = mine[mine["FD_Number"].map(_digits).isin(full)]
+  if hit.empty:  # alphabetic FD numbers such as MIS or SCSS, as a whole word
+    words = set(re.findall(r"[A-Z0-9]+", text))
+    hit = mine[mine["FD_Number"].map(lambda n: not _digits(n) and _key(n) in words)]
   by_issuer = False
   if hit.empty:  # masked number such as XXX6603, else the issuer's name (no FD number given)
     tails = re.findall(r"X{2,}(\d{3,6})", text)
@@ -370,8 +410,9 @@ def match_fd(desc, bank, account, when, fds, amount=0):
       if fits:
         hit = hit.loc[fits]
     if len(hit) > 1:  # narrow by credit account, then by the FD's period
-      for keep in (hit["Account_Number"].str[-4:] == account[-4:],
-                   (hit["Start_Date"] <= when) & (hit["Status"] == "Active")):
+      for test in (lambda h: h["Account_Number"].str[-4:] == account[-4:],
+                   lambda h: (h["Start_Date"] <= when) & (h["Status"] == "Active")):
+        keep = test(hit)
         if keep.any():
           hit = hit[keep]
   if len(hit) == 1:
@@ -397,6 +438,26 @@ def map_ledger(fds, ledger):
   return pd.DataFrame(rows, columns=["FD_Number", "Reason", "Date", "Bank", "Type", "Credited",
                                      "Int_in_narration", "TDS", "Description"])
 
+def _cum_interest(r, fds):
+  """Interest inside a cumulative FD's maturity credit: credit minus that term's principal."""
+  if r["Type"] != "FD Principal / Maturity":
+    return 0.0
+  hit = fds[(fds["Bank"] == r["Bank"]) & (fds["FD_Number"] == r["FD_Number"])]
+  if hit.empty:
+    return 0.0
+  f = hit.iloc[0].to_dict()
+  when = pd.Timestamp(r["Date"])
+  terms = [{**f, **t, "Closed_Date": ""} for t in _terms(f)] + [f]  # earlier terms, then current
+  for t in terms:
+    if t["Payout_Mode"] != "Cumulative":
+      continue
+    end = pd.Timestamp(_text(t.get("Closed_Date")) or t["Maturity_Date"])
+    if abs((end - when).days) <= 5:
+      interest = float(r["Credited"]) - float(t["Principal"])
+      if 0 < interest < 0.6 * float(t["Principal"]):  # sanity: a closure that returns only principal gives 0
+        return round(interest, 2)
+  return 0.0
+
 
 def entries_tab(fds, fy):
   a, b = st.columns(2)
@@ -404,28 +465,68 @@ def entries_tab(fds, fy):
   last = b.date_input("To date", date.today(), key="map_to")
   led = _ledger()
   x = map_ledger(fds, led[led["Date"].between(str(first), str(last))])
-  if x.empty:
-    st.info("No FD credits in the ledger for this period.")
+
+  # Expected interest falling due in the period, per FD. This follows each FD's payout
+  # mode and basis, its renewals (earlier terms) and its closed date.
+  exp = payouts(fds, pd.Timestamp(first), pd.Timestamp(last))
+  exp = exp.groupby(["Bank", "FD_Number"], as_index=False).agg(
+      Expected_income=("Expected", "sum"))
+  if x.empty and exp.empty:
+    st.info("No FD credits or expected interest for this period.")
     return
+
   matched, rest = x[x["FD_Number"] != ""], x[x["FD_Number"] == ""]
+  matched = matched.assign(Interest_in_maturity=[
+  _cum_interest(r, fds) for r in matched.to_dict("records")])
+
   st.caption(f"{len(matched)} of {len(x)} FD credits matched to an FD.")
-  show = ["Date", "Type", "Credited", "Int_in_narration", "TDS", "Description"]
-  if len(matched):
-    keys = ["Bank", "FD_Number"]
-    total = matched.assign(Interest=matched["Credited"].where(matched["Type"] == "FD Interest", 0))
-    total = total.groupby(keys, as_index=False).agg(
-        Entries=("Date", "count"), Interest_credited=("Interest", "sum"), Last_credit=("Date", "max"))
-    st.dataframe(total.assign(Interest_credited=total["Interest_credited"].map(_inr)),
-                 hide_index=True)
-    pick = st.selectbox("Ledger entries for FD", total.index, format_func=lambda i:
-                        f"{total.at[i, 'Bank']} {total.at[i, 'FD_Number']}")
-    one = matched[(matched["Bank"] == total.at[pick, "Bank"])
-                  & (matched["FD_Number"] == total.at[pick, "FD_Number"])]
+  
+  show = ["Date", "Type", "Credited", "Interest_in_maturity", "Int_in_narration", "TDS", "Description"]
+
+  keys = ["Bank", "FD_Number"]
+
+  got = matched.assign(Interest=matched["Credited"].where(matched["Type"] == "FD Interest", 0)
+                       + matched["Interest_in_maturity"])
+  got = got.groupby(keys, as_index=False).agg(
+      Entries=("Date", "count"), Interest_credited=("Interest", "sum"),
+      Last_credit=("Date", "max"))
+  total = got.merge(exp, on=keys, how="outer")
+  total = total.merge(fds[keys + ["Status", "Principal", "Rate", "Payout_Mode"]],
+                      on=keys, how="left")
+  total["Entries"] = total["Entries"].fillna(0).astype(int)
+  total["Last_credit"] = total["Last_credit"].fillna("")
+  for c in ("Interest_credited", "Expected_income"):
+    total[c] = total[c].astype(float).fillna(0).round(2)
+  total["Difference"] = (total["Interest_credited"] - total["Expected_income"]).round(2)
+  tds = cs.load_config().get("fd", {}).get("tds_pct", 10)
+  total["Expected_after_TDS"] = (total["Expected_income"] * (1 - tds / 100)).round(2)
+  total = total[keys + ["Status", "Principal", "Rate", "Payout_Mode", "Entries",
+                        "Interest_credited", "Expected_income", "Difference",
+                        "Last_credit"]].sort_values(keys).reset_index(drop=True)
+
+  st.caption(f"Total expected Rs. {_inr(total['Expected_income'].sum())} | "
+             f"credited Rs. {_inr(total['Interest_credited'].sum())} | "
+             f"difference Rs. {_inr(total['Difference'].sum())}. "
+             "Expected is gross, before TDS, and counts only payouts due in the period.")
+  money = ["Principal", "Interest_credited", "Expected_income", "Difference"]
+  st.dataframe(total.assign(**{c: total[c].map(_inr) for c in money},
+                            Rate=total["Rate"].map(lambda r: "" if pd.isna(r) else f"{r:.2f}")),
+               hide_index=True)
+  st.download_button("Download CSV", total.to_csv(index=False),
+                     f"fd_expected_vs_actual_{first}_{last}.csv", "text/csv")
+
+  pick = st.selectbox("Ledger entries for FD", total.index, format_func=lambda i:
+                      f"{total.at[i, 'Bank']} {total.at[i, 'FD_Number']}")
+  one = matched[(matched["Bank"] == total.at[pick, "Bank"])
+                & (matched["FD_Number"] == total.at[pick, "FD_Number"])]
+  if one.empty:
+    st.caption("No ledger entries matched to this FD in the period.")
+  else:
     st.dataframe(one.sort_values("Date")[show], hide_index=True)
   if len(rest):
     with st.expander(f"Unmatched entries ({len(rest)})"):
-      st.dataframe(rest.sort_values("Date")[["Bank", "Reason", *show]], hide_index=True)
-
+      st.dataframe(rest.sort_values("Date")[["Bank", "Reason", *[c for c in show if c in rest.columns]]],
+                  hide_index=True)
 
 # ---------------- UI ----------------
 def maturing_panel():
@@ -458,6 +559,9 @@ def maturing_panel():
     s = st.date_input("Start date", value=start, key=k + "s")
     m = st.date_input("Maturity date", value=start + pd.DateOffset(years=1), key=k + "m")
     mode = st.selectbox("Payout mode", MODES, MODES.index(old["Payout_Mode"]), key=k + "o")
+    basis = st.selectbox("Payout basis", BASES,
+                         BASES.index(_basis(old.to_dict())), key=k + "b")
+
     owners = st.multiselect("Owners (first is primary)", owner_names(),
                             [old[c] for c in OWNER_COLS if old[c] in owner_names()],
                             max_selections=3, key=k + "w")
@@ -465,8 +569,8 @@ def maturing_panel():
     c1, c2 = st.columns(2)
     if c1.button("Save renewal", type="primary"):
       new = {**old.to_dict(), "Principal": p, "Rate": rate, "Start_Date": str(s),
-             "Maturity_Date": str(m), "Payout_Mode": mode, "Status": "Active",
-             "Closed_Date": "", "Notes": notes,
+             "Maturity_Date": str(m), "Payout_Mode": mode, "Payout_Basis": basis,
+             "Status": "Active", "Closed_Date": "", "Notes": notes,
              **dict(zip(OWNER_COLS, (owners + ["", "", ""])[:3]))}
       good, errors = clean(pd.DataFrame([new]))
       if str(s) < old["Maturity_Date"]:
@@ -560,7 +664,11 @@ def fd_dialog(number):
     t["Issuer"] = st.text_input(
         "Non-bank issuer (blank for a bank FD)", get("Issuer"),
         help="e.g. " + ", ".join(issuers()))
-    t["Bank"] = pick("Bank (linked bank where interest is credited)", banks, get("Bank"))
+    
+    cur = _bank(get("Bank")) if get("Bank") else None
+    t["Bank"] = st.selectbox("Bank (linked bank where interest is credited)", banks,
+                             banks.index(cur) if cur in banks else None,
+                             placeholder="Select bank")
     t["Account_Number"] = st.text_input("Linked account number", get("Account_Number"))
     t["Principal"] = st.number_input("Principal", 0.0, value=float(get("Principal", 0)))
     t["Rate"] = st.number_input("Rate %", 0.0, 25.0, float(get("Rate", 0)), 0.05)
@@ -572,8 +680,15 @@ def fd_dialog(number):
     t["Maturity_Date"] = st.date_input("Maturity date", _day(get("Maturity_Date")),
                                        min_value=date(2000, 1, 1), max_value=date(2060, 12, 31),
                                        format="DD/MM/YYYY")
+    
     t["Payout_Mode"] = pick("Payout mode", MODES, get("Payout_Mode"))
-    st.caption("Payout basis is set automatically: quarter end for SBI and SACO bank FDs.")
+    default_basis = (_basis({**old, "Bank": t["Bank"], "Issuer": t["Issuer"]})
+                     if old else _default_basis(t["Bank"], t["Issuer"]))
+    t["Payout_Basis"] = st.selectbox("Payout basis", BASES, BASES.index(default_basis))
+    st.caption("Defaults to quarter end for SBI and SACO bank FDs. Change it for any FD "
+               "that pays differently.")
+
+    
     t["Status"] = pick("Status", STATUSES, get("Status"))
     t["Closed_Date"] = st.date_input(
         "Closed / credited back on (only if closed)", _day(get("Closed_Date")),
@@ -626,6 +741,29 @@ def register_tab(fds):
   show_closed = c2.toggle("Show Closed/Matured FDs")
   view = fds if show_closed else fds[fds["Status"] == "Active"]
   st.caption("Double-click a row to edit it. Tick a row to delete it.")
+  with st.expander("Change linked bank for several FDs"):
+    labels = {r.FD_Number: f"{r.Bank} | {r.Issuer or '-'} | {r.FD_Number}"
+              for r in fds.itertuples()}
+    chosen = st.multiselect("FDs", list(labels), format_func=labels.get, key="bulk_fds")
+    bank = st.selectbox("Set linked bank to", list(cs.load_config()["bank_mappings"]),
+                        key="bulk_bank")
+    acct = st.text_input("Linked account number (leave blank to keep)", key="bulk_acct")
+    if st.button("Apply to selected FDs", disabled=not chosen):
+      fds = fds.copy()
+      for i in fds.index[fds["FD_Number"].isin(chosen)]:
+        fds.at[i, "Bank"] = bank
+        if acct.strip():
+          fds.at[i, "Account_Number"] = acct.strip()
+        terms = _terms(fds.loc[i])  # earlier terms must follow, or old months still mismatch
+        for t in terms:
+          t["Bank"] = bank
+          if acct.strip():
+            t["Account_Number"] = acct.strip()
+        fds.at[i, "Past_Terms"] = json.dumps(terms, default=float) if terms else ""
+      save(fds)
+      st.session_state.pop("recon", None)
+      st.rerun()
+  
   n = st.session_state.setdefault("fd_grid_n", 0)
   number, selected = None, None
   if view.empty:
@@ -636,7 +774,8 @@ def register_tab(fds):
     spec = [("FD_Number", "FD number", 135), ("Bank", "Bank", 70), ("Issuer", "Issuer", 100),
             ("Account_Number", "Account", 135), ("Principal", "Principal", 90),
             ("Rate", "Rate %", 70), ("Start_Date", "Start", 95),
-            ("Maturity_Date", "Maturity", 95), ("Payout_Mode", "Payout", 90),
+            ("Maturity_Date", "Maturity", 95), 
+            ("Payout_Mode", "Payout", 90), ("Payout_Basis", "Basis", 110),
             ("Owners", "Owners", 160), ("Notes", "Notes", 120)]
     if not data["Issuer"].any():
       spec = [x for x in spec if x[0] != "Issuer"]
@@ -688,7 +827,9 @@ def upload_tab(fds):
   hints = {"FD_Number": "receipt|deposit no|fd", "Bank": "bank",
            "Issuer": "issuer|institution|company", "Account_Number": "a/?c|account",
            "Principal": "principal|amount", "Rate": "rate|roi|%", "Start_Date": "start|open|from",
-           "Maturity_Date": "matur|due", "Payout_Mode": "mode|payout|frequency|interest pay",
+           "Maturity_Date": "matur|due",
+           "Payout_Mode": "mode|frequency|interest pay|payout(?!.*basis)",
+           "Payout_Basis": "basis|quarter",
            "Notes": "note|remark", "Status": "status", "Closed_Date": "clos",
            "Owner_1": "holder|owner", "Owner_2": "(holder|owner).*2|second|joint",
            "Owner_3": "(holder|owner).*3|third"}
